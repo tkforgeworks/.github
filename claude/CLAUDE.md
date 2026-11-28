@@ -18,6 +18,11 @@ sync when shared items are added, changed, or adopted elsewhere.
 - `.github/workflows/` — reusable workflows (`workflow_call`), consumed via
   `uses: tkforgeworks/.github/.github/workflows/<name>.yml@main`
 - `scripts/` — canonical scripts backing the reusable workflows
+- `.github/workflows/ci.yml` — this repo's own CI (not reusable): one job,
+  `ci`, running actionlint, shellcheck (`--severity=warning`), `node --check`
+  and `scripts/check-links.js` (relative links + `#heading` anchors in every
+  tracked `.md`). Ruleset 28302645 on `main` requires `ci`, no bypass, so
+  changes here go through a PR like every other org repo.
 
 ## Shared items currently available
 
@@ -97,7 +102,8 @@ Source of truth: `tkforgeworks/anvil` (ruleset id 16447467, "main" — named
 "master" until anvil's default branch was renamed on 2026-10-11, ANVL-145).
 **Adopters:** `claude-observability-gui` (ruleset id 20203739, "main",
 created 2026-08-01); `lazy-sleeper-app` (ruleset id 21023856, "main",
-required check `ci / ci`).
+required check `ci / ci`); `.github` itself (ruleset id 28302645, "main",
+required check `ci`, created 2026-11-28; no release-branch ruleset).
 
 ### CI / validation (TypeScript & Electron)
 
@@ -345,6 +351,13 @@ before doing that work in either repo.
 Newest first. One entry per notable change — what changed and why, not a
 line-by-line diff (git history already has that).
 
+- **2026-11-28** — This repo got its own CI and ruleset (TKFW-115). Until
+  then nothing reported a check on its PRs, so there was no green state to
+  gate a merge on, and `main` took direct pushes. `ci.yml` lints the
+  workflows, scripts and doc links; ruleset 28302645 is the org `main`
+  ruleset trimmed to `refs/heads/main` with required check `ci`. The
+  `docs/licensing.md` LICENSE/NOTICE "broken links" were inside a fenced
+  README example, so the link checker skips code blocks.
 - **2026-11-13** — Added `docs/cog-flutter-plan.md` (TKFW-94): the plan to
   move COG's app builds to Flutter (timeline and scope not decided), the
   Electron 41 and react-router 6 advisories accepted until then with why
