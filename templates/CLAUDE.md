@@ -32,8 +32,10 @@ root free of it). Replace every <placeholder>. Delete sections that don't apply.
   setting); a finished release branch is deleted by hand.
   Standard: `tkforgeworks/.github/docs/branch-protection-ruleset.md`.
 - CI consumes the shared reusable workflow
-  `tkforgeworks/.github/.github/workflows/<ci-typescript|ci-electron|ci-python|ci-flutter>.yml@main`.
+  `tkforgeworks/.github/.github/workflows/<ci-typescript|ci-python|ci-flutter>.yml@main`.
   Don't hand-roll steps that belong in the shared workflow — change it there.
+  Jobs run on `ubuntu-*`; a Windows or macOS job only when it builds or tests
+  something specific to that OS, with a comment saying why.
 - **Commit subjects are the changelog.** `<KEY>-N: Imperative summary`.
   Bug fixes: `<KEY>-N: Fix ...`. Release notes are generated from subjects by
   `release-notes.yml`; `ticket-prefix: <KEY>`.
@@ -43,8 +45,6 @@ root free of it). Replace every <placeholder>. Delete sections that don't apply.
 - Branch names: `vX.Y.Z/<KEY>-N-short-topic`, cut from and PR'd into
   `vX.Y.Z/main`.
 - Releases (tagless pipeline): **never hand-edit the version or push tags.**
-  Electron repos: `npm run rc:<patch|minor|major>` / `npm run release:final`
-  (vendored `scripts/release/{rc-tag,release-tag}.js`). Flutter repos:
   `scripts/release/bump-version.{ps1,sh} <rc|final>` on the `vX.Y.Z/main`
   branch (the base version comes from the branch name). CI creates the tag
   when it publishes.

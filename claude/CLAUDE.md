@@ -30,9 +30,9 @@ sync when shared items are added, changed, or adopted elsewhere.
 
 - Org-wide, every repo: topic `vX.Y.Z/<KEY>-N-topic` → PR into release
   branch `vX.Y.Z/main` → release PR into the default branch. Release branch
-  is named for the version it will ship; Electron manifests hold the *last
-  shipped* version, Flutter manifests the *upcoming* one (drives the two
-  script CLIs). Written 2026-09-03 from the lazy-sleeper-app handoff.
+  is named for the version it will ship; Flutter manifests hold the
+  *upcoming* version (hence the `rc|final` CLI). Written 2026-09-03 from the
+  lazy-sleeper-app handoff.
 - Release branches get only `non_fast_forward` + `deletion` — a required
   status check would reject the scripts' direct bump pushes (GitHub docs:
   commits must pass the check on another branch first). The handoff's
@@ -105,61 +105,44 @@ created 2026-08-01); `lazy-sleeper-app` (ruleset id 21023856, "main",
 required check `ci / ci`); `.github` itself (ruleset id 28302645, "main",
 required check `ci`, created 2026-11-28; no release-branch ruleset).
 
-### CI / validation (TypeScript & Electron)
+### Runner OS — `docs/ci-standards.md` "Runner OS"
 
-- `.github/workflows/ci-typescript.yml` — generic TS/Node CI: lint (non-
-  blocking), typecheck, test, audit, build. Requires the caller to have
-  `lint`/`typecheck`/`test`/`build` npm scripts (fixed contract, no per-repo
-  script-name inputs).
-- `.github/workflows/ci-electron.yml` — calls `ci-typescript.yml` as a nested
-  job, adds Electron-specific checks on top: native module rebuild
-  (`npm run rebuild --if-present`, genuinely optional), electronegativity
-  (Electron security misconfig lint), and an `electron-builder --dir`
-  packaging dry-run. All three Electron-specific checks are non-blocking.
-  Both workflows also take a `build-env-json` input (JSON object, default
-  `'{}'`) merged into the build step's `env` — added specifically because
-  anvil's current build passes `VITE_TELEMETRY_ENABLED: 'true'` and the
-  first workflow draft had no passthrough mechanism for that.
-- `docs/ci-standards.md` — the standard doc: full rationale for what's
-  blocking vs. not, plus an **"Agent Adoption Runbook"** section with
-  ordered, concrete steps per repo (anvil, claude-observability-gui) —
-  written to be followed by a fresh agent session with no memory of this
-  design discussion, running inside the target repo itself. Covers exact
-  ESLint/Prettier setup, script renames, the full replacement `ci.yml`
-  content per repo (including `build-env-json` for anvil), the runner-OS fix
-  for claude-observability-gui, and the reminder that adopting changes CI
-  check names — the branch-protection ruleset's required context needs a
-  ruleset update (PUT) read from the actual Actions run, never guessed in advance.
+- Linux first (TKFW-112, 2026-11-28): every reusable-workflow input and every
+  job defaults to `ubuntu-*`. `windows-*`/`macos-*` only for a job that builds
+  or tests something specific to that OS, with a one-line reason comment
+  directly above its `runs-on:`. Worked example: `release-flutter.yml`'s
+  `build-windows` (Inno Setup, VC++). Windows bills 2×, macOS more.
+- Check: `grep -rn -i "windows-latest\|macos" .github/workflows` hits only
+  reason-commented jobs, comments and input descriptions.
 
-**Designed against real state, not abstractly:** reviewed both repos' actual
-`ci.yml` and `package.json` on 2026-08-01 before drafting — neither had
-ESLint/Prettier/electronegativity configured at all; anvil already used
-`typecheck` while claude-observability-gui used `compile` for the same
-purpose (hence the contract requiring a rename there).
+### Electron — retired from the org workflows
 
-**Trigger/concurrency envelope is now part of the standard too**, not just
-the `jobs:` block — see `docs/ci-standards.md`'s "Trigger & concurrency
-envelope" section. anvil's `push: branches-ignore` + PR trigger + concurrency
-dedup is canonical; claude-observability-gui's plain `push: branches: [main]`
-(no concurrency block) was unintentional drift, not a deliberate choice —
-its runbook step now replaces that block instead of preserving it.
+- Decision (Tim, 2026-11-28, TKFW-112): the org is moving off Electron and
+  does not make Electron CI easy to adopt. `ci-electron.yml`,
+  `release-electron.yml` and `scripts/release/{rc-tag,release-tag}.js` were
+  deleted; an org code search found no callers (COG uses its own older copies
+  of the two scripts). An Electron app that stays keeps hand-rolled,
+  per-repo CI on Linux runners.
+- COG stays on Electron 41 and react-router 6 with accepted advisories while
+  its app builds are planned to move to Flutter; see
+  `docs/cog-flutter-plan.md` before any dependency audit of COG. CI's
+  `npm audit --omit=dev` never reports Electron (it is a devDependency).
 
-**Push and PR now run different jobs — `quick` vs `full`.** Both used to run
-the identical full check set (a topic-branch push and its PR-sync event both
-triggered the same job for the same commit), which meant electronegativity/
-native-rebuild/packaging-dry-run ran twice per commit on `windows-latest`
-(2x-billed runner). Now: `quick` (`if: github.event_name == 'push'`) calls
-`ci-typescript.yml` only; `full` (`if: github.event_name == 'pull_request'`)
-calls `ci-electron.yml`. Neither needs a `runs-on` override — the reusable
-workflows' own defaults (`ubuntu-latest` / `windows-latest`) already match.
-The branch-protection ruleset only needs `full`'s check names as required
-context. This was the user's idea, prompted by noticing the earlier
-single-job design didn't distinguish light pre-PR feedback from the full
-merge-gate check set.
+### CI / validation (TypeScript) — `ci-typescript.yml`
 
-**Not yet adopted anywhere.** anvil and claude-observability-gui are the
-intended first adopters; see `docs/ci-standards.md`'s Agent Adoption Runbook
-before doing that work in either repo.
+- Generic TS/Node CI: lint (non-blocking), typecheck, test, audit, build.
+  Requires the caller to have `lint`/`typecheck`/`test`/`build` npm scripts
+  (fixed contract, no per-repo script-name inputs). `build-env-json` input
+  (JSON object, default `'{}'`) is merged into the build step's `env`.
+  Shared job is named `validate`, so a caller job `ci` reports `ci / validate`.
+- `docs/ci-standards.md` — the standard doc: rationale for what's blocking,
+  the canonical trigger/concurrency envelope (`push: branches-ignore:
+  [<default>]` + `pull_request: [<default>, 'v*/main']` + a concurrency
+  group, one job for both events), and per-repo adoption runbooks
+  (TKForgeWorks_website, lazy-sleeper). The `quick`/`full` split was removed
+  with `ci-electron.yml`; it only existed because that workflow was a
+  costlier Windows superset.
+- **Not yet adopted anywhere.** Intended first adopter: TKForgeWorks_website.
 
 ### CI / validation (Python) — `ci-python.yml`
 
@@ -187,8 +170,7 @@ before doing that work in either repo.
 
 - Built in lazy-sleeper-app (LS-73, PR #14), validated by `v0.1.0-rc.1`
   (run 33223651283: Inno Setup installer + zip, keystore-signed APK), then
-  promoted here unchanged apart from the header. Job for job the Electron
-  twin: `check-release` (pubspec `version:`, `+BUILD` stripped) →
+  promoted here unchanged apart from the header. Jobs: `check-release` (pubspec `version:`, `+BUILD` stripped) →
   `release-notes` + `gate` (`uses: ci-flutter.yml`) → `build-windows` /
   `build-linux` / `build-android` → `publish` (`if: always()` so a platform switched off by
   input doesn't skip publishing; a failed one still blocks).
@@ -212,40 +194,14 @@ before doing that work in either repo.
   packaging tools; `scripts/release/build-android.sh` →
   `release/*.apk` (+ optional `release/*.aab`, the Google Play bundle,
   uploaded and published next to the APK); `release/` gitignored.
-- `bump-version.{ps1,sh}` — standalone pubspec adapter (Flutter repos don't
-  need Node). CLI is `rc` | `final` [`X.Y.Z`]: **base version comes from the
-  `vX.Y.Z/main` branch name**, since pubspec carries the upcoming version
-  from branch cut (package.json holds the last shipped one, hence
-  patch/minor/major there). `+BUILD` bumps every time. Refuses the default
+- `bump-version.{ps1,sh}` — standalone pubspec version bumpers (Flutter
+  repos don't need Node). CLI is `rc` | `final` [`X.Y.Z`]: **base version
+  comes from the `vX.Y.Z/main` branch name**, since pubspec carries the
+  upcoming version from branch cut. `+BUILD` bumps every time. Refuses the default
   branch; `final` refuses if the tag exists.
 - **Adopters:** lazy-sleeper-app (source). Its switch-over to the org path
   (`uses: tkforgeworks/.github/...@main`, delete local copy) is a PR on its
   side, followed by an RC to prove the org-hosted copy.
-
-### Electron release pipeline — `release-electron.yml` + `scripts/release/`
-
-- Extracted from claude-observability-gui's `release.yml` (CGUI-65). Jobs:
-  `check-release` (tag-exists + branch/version legality gates, parameterised
-  by `default-branch`) → `release-notes` (nested call) + `gate`
-  (typecheck/test) → `build` matrix over `runs-on-json` (upload-artifact@v7)
-  → `publish` (download-artifact@v8 merge, draft release via
-  action-gh-release@v3, then `gh api` PATCH draft=false).
-- Inputs: `ticket-prefix` (optional; omit in a repo with no Jira project),
-  `default-branch`, `node-version`,
-  `runs-on-json`, `dist-command`, `build-env-json`.
-- Script contract: `typecheck`, `test`, `build`, `dist`; `rebuild` optional.
-- `scripts/release/rc-tag.js`, `release-tag.js` — canonical copies of COG's
-  scripts; `release-tag.js` now detects the default branch from
-  `origin/HEAD` instead of hardcoding `main`, and when run from the default
-  branch creates `vX.Y.Z/main` (was `release/vX.Y.Z`, which nothing else
-  in the pipeline recognised). Callers vendor them.
-- **Adopters:** none yet. Intended first: claude-observability-gui (source).
-  anvil deliberately NOT targeted for now (being worked separately;
-  ANVL-124/138 cover its own pin bumps).
-- COG stays on Electron 41 and react-router 6 with accepted advisories while
-  its app builds are planned to move to Flutter; see
-  `docs/cog-flutter-plan.md` before any dependency audit of COG. CI's
-  `npm audit --omit=dev` never reports Electron (it is a devDependency).
 
 ### Community health files & `templates/`
 
@@ -304,17 +260,13 @@ before doing that work in either repo.
   `action.yml` (not assumed) that `actions/checkout`/`actions/setup-node`
   need v5+ and `softprops/action-gh-release` needs v3 for Node 24. Bumped to
   latest stable majors (v7 / v7 / v3) in this repo's `release-notes.yml`,
-  `ci-typescript.yml`, `ci-electron.yml`, and the README's
+  `ci-typescript.yml`, `ci-electron.yml` (since deleted), and the README's
   `action-gh-release` example — reviewed each major's release notes between
   minimum-Node24 and latest to confirm no breaking change applies to how
   they're used here.
-- **anvil and claude-observability-gui's own `ci.yml`/`release.yml` are NOT
-  fixed by this** — they pin these actions independently, not through this
-  repo's reusable workflows for their build/release steps. The doc records
-  the exact per-repo version bumps still needed there (including
-  `actions/upload-artifact`→v7 and `actions/download-artifact`→v8, both
-  anvil-only), so a future session doesn't have to re-derive them from
-  CGUI-55's audit again.
+- anvil's and claude-observability-gui's own `ci.yml`/`release.yml` pin
+  these actions independently; both were found already bumped on
+  2026-11-28 (TKFW-112), and the doc's per-repo list is marked resolved.
 
 ### Org profile page (profile/README.md)
 
@@ -350,6 +302,20 @@ before doing that work in either repo.
 
 Newest first. One entry per notable change — what changed and why, not a
 line-by-line diff (git history already has that).
+
+- **2026-11-28** — Linux-first runner rule written down and the Electron
+  workflows retired (TKFW-112, from COG's org-standards check against
+  `31c3284`). New "Runner OS" and "Electron" sections in
+  `docs/ci-standards.md`; `build-windows` got its reason comment. Deleted
+  `ci-electron.yml`, `release-electron.yml`, `rc-tag.js` and `release-tag.js`
+  after an org code search found no callers. Removed the anvil and COG
+  Electron adoption runbooks and the `quick`/`full` envelope split, and
+  scrubbed the references from the README, `templates/CLAUDE.md`, the
+  branching, ruleset and node20 docs, the `bump-version` headers and
+  `release-flutter.yml`'s header. Corrected stale COG statements: its
+  `'v*/main'` PR trigger and Node 24 action pins were already in place
+  (anvil's pins too). Dated entries below still name the deleted files;
+  they are history.
 
 - **2026-11-28** — This repo got its own CI and ruleset (TKFW-115). Until
   then nothing reported a check on its PRs, so there was no green state to
