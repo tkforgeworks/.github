@@ -34,6 +34,8 @@ root free of it). Replace every <placeholder>. Delete sections that don't apply.
 - CI consumes the shared reusable workflow
   `tkforgeworks/.github/.github/workflows/<ci-typescript|ci-electron|ci-python|ci-flutter>.yml@main`.
   Don't hand-roll steps that belong in the shared workflow — change it there.
+  Jobs run on `ubuntu-*`; a Windows or macOS job only when it builds or tests
+  something specific to that OS, with a comment saying why.
 - **Commit subjects are the changelog.** `<KEY>-N: Imperative summary`.
   Bug fixes: `<KEY>-N: Fix ...`. Release notes are generated from subjects by
   `release-notes.yml`; `ticket-prefix: <KEY>`.

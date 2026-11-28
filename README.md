@@ -43,6 +43,10 @@ See [`docs/branch-protection-ruleset.md`](docs/branch-protection-ruleset.md) for
 
 Adopters: `anvil` (source of truth), `claude-observability-gui` (first mirror), `lazy-sleeper-app` (ruleset 21023856, required check `ci / ci`), `cheesy-scribe` (ruleset 20916528, required check `ci / ci`; release-branch ruleset 22367582).
 
+### Runner OS
+
+See [`docs/ci-standards.md` → Runner OS](docs/ci-standards.md#runner-os). Every job runs on `ubuntu-*` by default. `windows-*` or `macos-*` is only for a job that builds or tests something specific to that OS, and that job carries a one-line comment saying why (`release-flutter.yml`'s `build-windows` is the worked example). Windows minutes bill at 2× Linux, macOS more.
+
 ### CI / validation (TypeScript & Electron)
 
 See [COG's Flutter plan and accepted advisories](docs/cog-flutter-plan.md) for its Electron/react-router decision and the Electron gap in `npm audit --omit=dev`.

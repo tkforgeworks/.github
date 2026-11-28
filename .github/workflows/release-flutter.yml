@@ -218,6 +218,7 @@ jobs:
   build-windows:
     if: needs.check-release.outputs.should-release == 'true' && inputs.build-windows
     needs: [check-release, gate]
+    # Windows on purpose: Inno Setup and the VC++ toolchain only run on Windows.
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v7

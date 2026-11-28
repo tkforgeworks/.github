@@ -38,6 +38,28 @@ there's no heavier second tier to defer to PR time, `ci-typescript.yml` is
 the whole check set either way. The split only pays off for Electron
 adopters, where `ci-electron.yml` is a genuinely more expensive superset.)
 
+## Runner OS
+
+**Linux by default.** Every reusable-workflow input that picks a runner
+defaults to `ubuntu-*`, and every job, here and in callers, runs on
+`ubuntu-*` unless it builds or tests something specific to another OS.
+
+**Windows or macOS only when the job needs that OS**, and the job carries a
+one-line comment saying why, directly above its `runs-on:`. The worked
+example is `release-flutter.yml`'s `build-windows`: Inno Setup and the VC++
+toolchain only exist on Windows. Lint, typecheck, unit tests, audits and
+release notes are never a reason. "The app ships on Windows" isn't either,
+unless the job packages or tests the Windows build itself.
+
+Pinning a specific Ubuntu image is fine and takes the same kind of comment
+(`build-linux` pins `ubuntu-22.04` for its glibc floor).
+
+Why: Windows runner minutes bill at 2× Linux, and macOS more than that.
+
+Check: `grep -rn -i "windows-latest\|macos" .github/workflows` should only
+hit jobs with a reason comment (plus comments and input descriptions that
+mention the image).
+
 ## Trigger & concurrency envelope (canonical, required in the caller)
 
 A `workflow_call` reusable workflow can't declare its own top-level `on:` —
