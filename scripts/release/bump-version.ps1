@@ -2,9 +2,8 @@
 <#
 .SYNOPSIS
   Bumps pubspec.yaml for a release candidate or a stable release and pushes
-  the commit; CI does the rest. The pubspec adapter for the org's
-  rc-tag.js / release-tag.js. Same behaviour as bump-version.sh — keep them
-  in step. Canonical copy lives in tkforgeworks/.github/scripts/release/ —
+  the commit; CI does the rest. Same behaviour as bump-version.sh — keep
+  them in step. Canonical copy lives in tkforgeworks/.github/scripts/release/ —
   vendor both files into the consuming repo's scripts/release/.
 
 .DESCRIPTION

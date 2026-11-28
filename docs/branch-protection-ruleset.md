@@ -44,7 +44,7 @@ A wrong context blocks every PR forever (the required check never reports). Veri
 
 Also verify the CI workflow actually runs on PRs targeting the default branch (`on.pull_request.branches` must include it), or the required check never fires.
 
-**Nested reusable workflows change the check name.** Adopting a nested reusable workflow (see `docs/ci-standards.md` — `ci-electron.yml` calls `ci-typescript.yml` as a sub-job) produces check names like `ci / typescript / validate` rather than a single flat job name. Update `required_status_checks[].context` to match via the update flow below whenever a repo switches its CI to one of these standards, or the ruleset waits forever on a context that no longer reports.
+**Nested reusable workflows change the check name.** A reusable workflow that calls another one (`release-flutter.yml` calls `ci-flutter.yml` as its `gate` job) produces check names like `release / gate / ci` rather than a single flat job name. Update `required_status_checks[].context` to match via the update flow below whenever a repo switches its CI to one of these standards, or the ruleset waits forever on a context that no longer reports.
 
 **Multiple required checks:** the examples above assume one CI job gates merge. If a repo has separate jobs that should all be required (e.g. `lint`, `test`, `build` as independent jobs rather than steps in one job), add one entry per job to the `required_status_checks` array:
 
@@ -127,7 +127,7 @@ JSON
 What it does and doesn't do, on purpose:
 
 - **Blocks** force-pushes and deletion of any `vX.Y.Z/main` — the two irreversible mistakes on a branch that holds weeks of merged work.
-- **Does not require a PR.** `rc-tag.js` / `bump-version.{ps1,sh}` push bump commits directly.
+- **Does not require a PR.** `bump-version.{ps1,sh}` (and COG's own `rc-tag.js`) push bump commits directly.
 - **Does not require a status check.** Per GitHub's own docs, with a required check "any commits must either be pushed to another branch and then merged or pushed directly to the protected branch" *after* the check has passed — a bump commit is new, so the push would be rejected with `Required status check "…" is expected`. Adding the check here would force every RC through a PR; if that is ever wanted, change the scripts to open PRs first, don't just add the rule. A red topic-PR merged into the release branch is therefore possible; it is caught at the release PR, where the default-branch ruleset does require the check.
 - No `include` fan-out needed: `refs/heads/v*/main` matches every release branch regardless of default-branch name.
 

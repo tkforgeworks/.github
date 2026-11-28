@@ -34,15 +34,14 @@ shipped.
 
 ### What the version in the manifest means
 
-The two toolchains differ here, and the release scripts are built around it:
-
-- **Electron / npm** — `package.json` holds the *last shipped* version. The
-  scripts (`rc-tag.js <patch|minor|major>`, `release-tag.js`) compute the next
-  one from it.
 - **Flutter** — `pubspec.yaml` holds the *upcoming* version from the moment
   the branch is cut, so the scripts (`bump-version.{ps1,sh} <rc|final>`)
   take the base version from the **branch name** and there is no
   patch/minor/major to choose.
+- **Electron / npm** — the org no longer hosts an npm release pipeline
+  (removed in TKFW-112). An npm repo that still releases uses its own
+  scripts; COG's `rc-tag.js`/`release-tag.js` treat `package.json` as the
+  *last shipped* version and compute the next one from it.
 
 Either way: **never hand-edit the version or push tags.** Tags are created
 server-side by the release workflow when it publishes.
@@ -57,10 +56,10 @@ server-side by the release workflow when it publishes.
    **into `vX.Y.Z/main`**; the merge-gate check runs on it (the CI trigger
    envelope in `docs/ci-standards.md` includes `'v*/main'` for exactly this).
 3. **Cut RCs** from the release branch as often as useful:
-   `npm run rc:patch` / `scripts/release/bump-version.sh rc`. The bump is an
+   `scripts/release/bump-version.sh rc`. The bump is an
    ordinary commit pushed straight to `vX.Y.Z/main`; the release workflow
    publishes a prerelease and creates the `vX.Y.Z-rc.N` tag.
-4. **Finalize.** `npm run release:final` / `bump-version.sh final` bumps to
+4. **Finalize.** `bump-version.sh final` bumps to
    `X.Y.Z` on the release branch, pushes, and opens the release PR into the
    default branch. Merging it publishes the stable release and creates the
    `vX.Y.Z` tag. Release notes span every RC since the previous stable tag.
@@ -104,9 +103,9 @@ add the required check without changing the scripts.
   repo setting, and how to delete a finished release branch.
 - `docs/ci-standards.md` — trigger envelope (`pull_request: branches:
   [<default-branch>, 'v*/main']`).
-- `.github/workflows/release-electron.yml`, `release-flutter.yml` —
-  RC-from-`v*/main`, stable-from-default gates.
-- `scripts/release/` — `rc-tag.js`, `release-tag.js`, `bump-version.{ps1,sh}`.
+- `.github/workflows/release-flutter.yml` — RC-from-`v*/main`,
+  stable-from-default gates.
+- `scripts/release/` — `bump-version.{ps1,sh}`.
 - `templates/CLAUDE.md` — the per-repo summary agents read.
 - `CONTRIBUTING.md` — the inherited contributor-facing version.
 
@@ -116,5 +115,6 @@ add the required check without changing the scripts.
 |---|---|---|
 | lazy-sleeper-app | `v0.1.0/main` | First repo on the full flow (LS-39, 2026-08-28). `v0.1.0-rc.1` cut from it. |
 | cheesy-scribe | `v0.2.0/main` | Android only. First stable release through the full flow: `v0.1.0` (CHEESE-40, 2026-10-12) after seven RCs from `v0.1.0/main`. `v0.1.0/main` was deleted the same day by disabling and re-enabling the release-branch ruleset. |
-| anvil, claude-observability-gui | — | Release pipeline already expects `v*/main`; need the `'v*/main'` PR trigger in `ci.yml` and the release-branch ruleset. |
+| anvil | — | Release pipeline already expects `v*/main`; need the `'v*/main'` PR trigger in `ci.yml` and the release-branch ruleset. |
+| claude-observability-gui | — | `ci.yml` and `release.yml` already trigger on `'v*/main'` (checked 2026-11-28). Still needs the release-branch ruleset (tracked in CGUI). |
 | lazy-sleeper, TKForgeWorks_website | — | No release pipeline; adopt the branch shape only. |

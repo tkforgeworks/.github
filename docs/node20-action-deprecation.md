@@ -13,8 +13,8 @@ that shim is removed — not a self-imposed deadline, a real external one.
 | `actions/checkout` | v4 and earlier | v5 | **v7** (latest stable) |
 | `actions/setup-node` | v4 and earlier | v5 | **v7** (latest stable) |
 | `softprops/action-gh-release` | v2.x | v3 | **v3** (latest stable) |
-| `actions/upload-artifact` | v4 (floating tag currently still node20) | v7 | not used in this repo — anvil only |
-| `actions/download-artifact` | v4 and earlier | v8 | not used in this repo — anvil only |
+| `actions/upload-artifact` | v4 (floating tag currently still node20) | v7 | **v7** (`release-flutter.yml`) |
+| `actions/download-artifact` | v4 and earlier | v8 | **v8** (`release-flutter.yml`) |
 
 Went to latest stable major rather than the bare-minimum Node-24 major for
 `checkout`/`setup-node`/`action-gh-release` — reviewed each major's release
@@ -31,7 +31,7 @@ means this doesn't need revisiting again soon.
 - `.github/workflows/ci-typescript.yml` — `actions/checkout` and
   `actions/setup-node` bumped v4→v7
 - `.github/workflows/ci-electron.yml` — same, in the `electron-checks` job
-  (the nested `typescript` job inherits the fix from `ci-typescript.yml`)
+  (since removed with the other Electron workflows, TKFW-112)
 - `README.md`'s release-notes consumption example — `softprops/action-gh-release`
   bumped v2→v3, so repos copying this snippet don't inherit the problem
 
@@ -41,33 +41,22 @@ per-repo edit there. Neither anvil's nor claude-observability-gui's own
 `ci.yml`/`release.yml` `uses:` this repo for their CI or artifact/release
 steps directly, though — those actions are pinned independently in each
 repo's own workflow files, so this fix does **not** reach them. That's
-tracked separately below.
+recorded below.
 
-## Remaining work (separate repos, not covered by this commit)
+## Other repos: resolved
 
-CGUI-55's audit already names these; recorded here with the exact confirmed
-version jumps so a future agent session working in either repo doesn't have
-to re-derive them.
+CGUI-55's audit also listed bumps needed in anvil's and
+claude-observability-gui's own `ci.yml`/`release.yml`, which pin these
+actions independently. Both are done. Checked 2026-11-28 against each repo's
+`main`:
 
-**anvil** (`ci.yml` + `release.yml`, both independent of this repo's
-workflows except the `release-notes` job):
-- `ci.yml`: `actions/checkout@v4` → `v7`, `actions/setup-node@v4` → `v7`
-- `release.yml`: `actions/checkout@v4` → `v7` (two places: `check-release`
-  and `build` jobs), `actions/setup-node@v4` → `v7`, `actions/upload-artifact@v4`
-  → `v7`, `actions/download-artifact@v4` → `v8`, `softprops/action-gh-release@v2`
-  → `v3`
-
-**claude-observability-gui** (`ci.yml` + `release.yml`, same independence):
-- `ci.yml`: `actions/checkout@v4` → `v7`, `actions/setup-node@v4` → `v7`
-- `release.yml`: `actions/checkout@v4` → `v7` (two places: `typecheck-and-test`
-  and `build-windows` jobs), `actions/setup-node@v4` → `v7` (same two places),
-  `softprops/action-gh-release@v2` → `v3`
-
-Note: if either repo adopts `docs/ci-standards.md`'s `ci-electron.yml`
-standard before this Node-20 fix lands separately, the `ci.yml` half of this
-list becomes moot for that repo — the reusable workflow (already fixed here)
-covers it. `release.yml`'s direct action pins still need the manual bump
-either way, since release building isn't part of the CI standard.
+- **anvil**: `ci.yml` at `checkout@v7` and `setup-node@v7`; `release.yml` at
+  `checkout@v7`, `setup-node@v7`, `upload-artifact@v7`, `download-artifact@v8`
+  and `action-gh-release@v3`. Its `v0.2.0/main` (the Flutter rewrite) calls
+  only org reusable workflows.
+- **claude-observability-gui**: `ci.yml` at `checkout@v7` and `setup-node@v7`;
+  `release.yml` at `checkout@v7`, `setup-node@v7`, `upload-artifact@v7`,
+  `download-artifact@v8` and `action-gh-release@v3`.
 
 ## Verification
 

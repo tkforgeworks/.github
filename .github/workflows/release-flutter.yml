@@ -1,12 +1,11 @@
-# TK ForgeWorks standard: tagless Flutter release pipeline. The Flutter twin
-# of release-electron.yml, job for job. Built and validated in
-# lazy-sleeper-app (LS-73; run 33223651283 published v0.1.0-rc.1 with a
-# Windows installer + zip and a keystore-signed APK), then promoted here
-# unchanged. Runs ci-flutter.yml as a nested reusable for its gate.
+# TK ForgeWorks standard: tagless Flutter release pipeline. Built and
+# validated in lazy-sleeper-app (LS-73; run 33223651283 published
+# v0.1.0-rc.1 with a Windows installer + zip and a keystore-signed APK), then
+# promoted here unchanged. Runs ci-flutter.yml as a nested reusable for its
+# gate.
 #
 # Model: version bumps are ordinary commits made by scripts/release/
-# bump-version.{ps1,sh} (the pubspec adapter for rc-tag.js/release-tag.js;
-# vendor the pair into the caller's scripts/release/).
+# bump-version.{ps1,sh} (vendor the pair into the caller's scripts/release/).
 # This workflow triggers on branch pushes, self-gates on whether the
 # version's tag already exists, and the tag is created server-side when the
 # GitHub release is published — so it works under a no-bypass ruleset. RC
