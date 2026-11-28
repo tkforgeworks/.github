@@ -18,11 +18,14 @@ sync when shared items are added, changed, or adopted elsewhere.
 - `.github/workflows/` — reusable workflows (`workflow_call`), consumed via
   `uses: tkforgeworks/.github/.github/workflows/<name>.yml@main`
 - `scripts/` — canonical scripts backing the reusable workflows
+- `docs/rulesets/` — the org ruleset standard as JSON (`main.json`,
+  `release-branches.json`); `scripts/check-ruleset.sh` checks repos against it
 - `.github/workflows/ci.yml` — this repo's own CI (not reusable): one job,
-  `ci`, running actionlint, shellcheck (`--severity=warning`), `node --check`
-  and `scripts/check-links.js` (relative links + `#heading` anchors in every
-  tracked `.md`). Ruleset 28302645 on `main` requires `ci`, no bypass, so
-  changes here go through a PR like every other org repo.
+  `ci`, running actionlint, shellcheck (`--severity=warning`), `node --check`,
+  `scripts/check-links.js` (relative links + `#heading` anchors in every
+  tracked `.md`) and `jq empty` on `docs/rulesets/*.json`. Ruleset 28302645
+  on `main` requires `ci`, no bypass, so changes here go through a PR like
+  every other org repo.
 
 ## Shared items currently available
 
@@ -38,8 +41,9 @@ sync when shared items are added, changed, or adopted elsewhere.
   commits must pass the check on another branch first). The handoff's
   "option B" assumed otherwise; corrected during implementation. Red topic
   merges are caught at the release PR.
-- **Adopters:** lazy-sleeper-app (`v0.1.0/main`). anvil / COG need the
-  `'v*/main'` PR trigger + release-branch ruleset on their side.
+- **Adopters:** lazy-sleeper-app (`v0.1.0/main`), cheesy-scribe, anvil
+  (`v0.2.0/main`, rc.1 and rc.2 cut 2026-11-04). COG has the `'v*/main'`
+  triggers but still needs the release-branch ruleset (tracked in CGUI).
 
 - `scripts/generate-release-notes.js` — canonical generator, builds Markdown
   release notes from commit subjects since the previous tag
@@ -79,9 +83,10 @@ Requires a `JIRA_BASE_URL` repo/org variable (e.g.
 `https://tkforgeworks.atlassian.net/browse`) for ticket linking. The contract
 is commit-subject discipline: subjects become changelog lines.
 
-**Adopters:** `claude-observability-gui` (tag-push releases), `anvil`
-(push-to-main releases, pattern originated here — passes `release-version`
-explicitly).
+**Adopters:** every `release-flutter.yml` caller (lazy-sleeper-app,
+cheesy-scribe, anvil) through that workflow, which passes `release-version`
+itself; `claude-observability-gui` calls it from its own `release.yml` and
+passes `release-version` too.
 
 ### Branch protection (repository ruleset)
 
@@ -98,12 +103,18 @@ explicitly).
 - Second ruleset `release-branches` on `refs/heads/v*/main`: deletion +
   non-fast-forward only. Replication command in the same doc.
 
-Source of truth: `tkforgeworks/anvil` (ruleset id 16447467, "main" — named
-"master" until anvil's default branch was renamed on 2026-10-11, ANVL-145).
-**Adopters:** `claude-observability-gui` (ruleset id 20203739, "main",
-created 2026-08-01); `lazy-sleeper-app` (ruleset id 21023856, "main",
-required check `ci / ci`); `.github` itself (ruleset id 28302645, "main",
-required check `ci`, created 2026-11-28; no release-branch ruleset).
+Source of truth: `docs/rulesets/main.json` and
+`docs/rulesets/release-branches.json` in this repo (since 2026-11-28,
+TKFW-113; anvil's ruleset 16447467 was the reference before). The
+replication commands fetch them and set only the per-repo check names;
+`scripts/check-ruleset.sh <repo> <id> [release-branches]` diffs a live
+ruleset against them. Change the files first, then `PUT` adopters from them.
+**Adopters** (all matched on 2026-11-28): anvil (16447467, `ci / ci` +
+`core / ci`; release-branches 22348077), claude-observability-gui
+(20203739, `typecheck-and-test`), lazy-sleeper-app (21023856, `ci / ci`),
+cheesy-scribe (20916528, `ci / ci`; 22367582), forge-core (24830613;
+24830577) and forge-ui (24830672; 24830561), both `ci / ci`, and `.github`
+itself (28302645, `ci`; no release-branch ruleset).
 
 ### Runner OS — `docs/ci-standards.md` "Runner OS"
 
@@ -161,7 +172,10 @@ required check `ci`, created 2026-11-28; no release-branch ruleset).
 - `subosito/flutter-action@v2` → `flutter pub get` → `dart format
   --set-exit-if-changed` → `flutter analyze` → `flutter test`. No builds.
 - **Adopters:** lazy-sleeper-app (LS-39 PR #1, 2026-08-28) — passed unchanged
-  with `flutter-version: '3.47.2'` pinned. Also runs nested as
+  with `flutter-version: '3.47.2'` pinned; cheesy-scribe; anvil (0.2.0),
+  called twice for its pub workspace (`ci` at the root, `core` with
+  `working-directory: packages/anvil_core`; checks `ci / ci`, `core / ci`).
+  Also runs nested as
   `release-flutter.yml`'s gate. Adopter gotcha: `dart format` ignores
   `analysis_options.yaml` excludes, so `.dart` files under `docs/` must be
   formatted too.
@@ -303,6 +317,17 @@ required check `ci`, created 2026-11-28; no release-branch ruleset).
 Newest first. One entry per notable change — what changed and why, not a
 line-by-line diff (git history already has that).
 
+- **2026-11-28** — Anvil's 0.2.0 Flutter rewrite written into the org docs,
+  and the ruleset standard moved into this repo (TKFW-113). The JSON now
+  lives in `docs/rulesets/`, the replication commands fetch it, and
+  `scripts/check-ruleset.sh` diffs a repo's live ruleset against it; anvil's
+  ruleset is an adopter, no longer the reference. Every org ruleset
+  (11 across 7 repos) matched when checked. Anvil's rows now give its real
+  checks (`ci / ci`, `core / ci`), its release-branch ruleset and
+  `v0.2.0/main`, and the 0.1.6 release PR is recorded as observed. Anvil's
+  `main` still has the Electron `ci.yml` (`validate`) until 0.2.0 final
+  merges; the ruleset already requires the new names, which works because
+  a PR's checks come from its head.
 - **2026-11-28** — Linux-first runner rule written down and the Electron
   workflows retired (TKFW-112, from COG's org-standards check against
   `31c3284`). New "Runner OS" and "Electron" sections in

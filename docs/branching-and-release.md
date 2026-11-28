@@ -115,6 +115,6 @@ add the required check without changing the scripts.
 |---|---|---|
 | lazy-sleeper-app | `v0.1.0/main` | First repo on the full flow (LS-39, 2026-08-28). `v0.1.0-rc.1` cut from it. |
 | cheesy-scribe | `v0.2.0/main` | Android only. First stable release through the full flow: `v0.1.0` (CHEESE-40, 2026-10-12) after seven RCs from `v0.1.0/main`. `v0.1.0/main` was deleted the same day by disabling and re-enabling the release-branch ruleset. |
-| anvil | — | Release pipeline already expects `v*/main`; need the `'v*/main'` PR trigger in `ci.yml` and the release-branch ruleset. |
+| anvil | `v0.2.0/main` | Flutter rewrite. `v0.2.0-rc.1` and `v0.2.0-rc.2` cut from it (2026-11-04). `ci.yml` has the `'v*/main'` PR trigger and the `release-branches` ruleset (22348077) is in place (checked 2026-11-28). |
 | claude-observability-gui | — | `ci.yml` and `release.yml` already trigger on `'v*/main'` (checked 2026-11-28). Still needs the release-branch ruleset (tracked in CGUI). |
 | lazy-sleeper, TKForgeWorks_website | — | No release pipeline; adopt the branch shape only. |
