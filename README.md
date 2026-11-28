@@ -8,7 +8,7 @@ One mans dream to make it out, and build the things he wants.  No deadlines, no 
 
 See [`docs/branching-and-release.md`](docs/branching-and-release.md). Every repo, with or without a release pipeline: `main` is the released state; work accumulates on a `vX.Y.Z/main` release branch named for the version it will ship; topic branches are `vX.Y.Z/<KEY>-N-topic` and PR into the release branch; the release branch reaches `main` via a release PR. RCs are cut from the release branch, the stable release on merge. The doc covers how X.Y.Z is chosen, what the manifest version means per toolchain, and why release branches get only force-push/deletion protection (a required check would reject the scripts' direct bump pushes).
 
-Adopters: `lazy-sleeper-app` (`v0.1.0/main`, first on the full flow), `cheesy-scribe` (`v0.2.0/main`; first stable release through the flow, `v0.1.0`, 2026-10-12).
+Adopters: `lazy-sleeper-app` (`v0.1.0/main`, first on the full flow), `cheesy-scribe` (`v0.2.0/main`; first stable release through the flow, `v0.1.0`, 2026-10-12), `anvil` (`v0.2.0/main`; `v0.2.0-rc.1` and `-rc.2` cut from it, 2026-11-04).
 
 ### Release notes generation
 
@@ -35,13 +35,13 @@ jobs:
 
 Set a `JIRA_BASE_URL` repo (or org) variable, e.g. `https://tkforgeworks.atlassian.net/browse`. Commit-subject discipline is the contract: subjects become changelog lines, and `Fix ...` prefixes drive the Bug Fixes section.
 
-Adopters: `claude-observability-gui` (tag-push releases), pattern originated in `anvil` (push-to-main releases — pass `release-version` explicitly there).
+Adopters: every `release-flutter.yml` caller (`lazy-sleeper-app`, `cheesy-scribe`, `anvil`), which gets it through that workflow (it passes `release-version` itself), and `claude-observability-gui`, whose own `release.yml` calls it and passes `release-version`.
 
 ### Branch protection (repository ruleset)
 
-See [`docs/branch-protection-ruleset.md`](docs/branch-protection-ruleset.md) for the standard: a repository ruleset (not classic branch protection) that blocks force-pushes and deletion of the default branch, requires PRs with a passing named CI check, and disallows all bypass — including admins. A second, lighter ruleset covers release branches (`v*/main`): no force-push or deletion, nothing else. Includes the replication `gh api` commands for both, per-repo adaptation notes (CI job name, multiple required checks), an update flow for existing rulesets (`PUT`, not `PATCH` — the latter 404s), and verification steps. Also covers the companion repo setting that deletes a topic branch when its PR merges (a repository setting, since rulesets cannot do it) and the runbook for deleting a finished release branch.
+See [`docs/branch-protection-ruleset.md`](docs/branch-protection-ruleset.md) for the standard: a repository ruleset (not classic branch protection) that blocks force-pushes and deletion of the default branch, requires PRs with a passing named CI check, and disallows all bypass — including admins. A second, lighter ruleset covers release branches (`v*/main`): no force-push or deletion, nothing else. The source of truth is the JSON in [`docs/rulesets/`](docs/rulesets/); `scripts/check-ruleset.sh <repo> <id> [release-branches]` diffs a repo's live ruleset against it. Includes the replication `gh api` commands for both, per-repo adaptation notes (CI job name, multiple required checks), an update flow for existing rulesets (`PUT`, not `PATCH` — the latter 404s), and verification steps. Also covers the companion repo setting that deletes a topic branch when its PR merges (a repository setting, since rulesets cannot do it) and the runbook for deleting a finished release branch.
 
-Adopters: `anvil` (source of truth), `claude-observability-gui` (first mirror), `lazy-sleeper-app` (ruleset 21023856, required check `ci / ci`), `cheesy-scribe` (ruleset 20916528, required check `ci / ci`; release-branch ruleset 22367582), `.github` (this repo: ruleset 28302645, required check `ci`; no release-branch ruleset, since it is unversioned).
+Adopters (all matched `docs/rulesets/` on 2026-11-28): `anvil` (ruleset 16447467, required checks `ci / ci` and `core / ci`; release-branch ruleset 22348077), `claude-observability-gui` (ruleset 20203739, required check `typecheck-and-test`), `lazy-sleeper-app` (ruleset 21023856, required check `ci / ci`), `cheesy-scribe` (ruleset 20916528, required check `ci / ci`; release-branch ruleset 22367582), `forge-core` and `forge-ui` (`ci / ci`, both rulesets), `.github` (this repo: ruleset 28302645, required check `ci`; no release-branch ruleset, since it is unversioned).
 
 ### Runner OS
 
@@ -80,7 +80,7 @@ jobs:
 
 `ci-flutter.yml` — `flutter pub get` → `dart format` → `flutter analyze` → `flutter test`. Pin `flutter-version` in the caller. `dart format` does not honour `analysis_options.yaml` excludes, so every `.dart` file in the repo (including any under `docs/`) must be formatted. Also used as the release gate by `release-flutter.yml` (nested reusable), so a repo's `ci.yml` and `release.yml` should pass the same `flutter-version`.
 
-Adopters: `lazy-sleeper-app` (first adopter, LS-39 PR #1, 2026-08-28 — passed unchanged, ~1m25s–2m05s on `ubuntu-latest` with `flutter-version: '3.47.2'`), `cheesy-scribe` (CHEESE-16, 2026-09-06).
+Adopters: `lazy-sleeper-app` (first adopter, LS-39 PR #1, 2026-08-28 — passed unchanged, ~1m25s–2m05s on `ubuntu-latest` with `flutter-version: '3.47.2'`), `cheesy-scribe` (CHEESE-16, 2026-09-06), `anvil` (0.2.0 Flutter rewrite: two caller jobs, `ci` at the repo root and `core` with `working-directory: packages/anvil_core` for its pub workspace member; checks `ci / ci` and `core / ci`).
 
 ### Release pipeline
 

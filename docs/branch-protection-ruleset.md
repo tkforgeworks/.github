@@ -1,15 +1,18 @@
 # TK ForgeWorks Branch Protection Standard (Repository Ruleset)
 
-Source of truth: `tkforgeworks/anvil` ruleset id 16447467 ("main"; named "master" until anvil's default branch was renamed on 2026-10-11, ANVL-145), read 2026-08-01.
-First mirrored to: `tkforgeworks/claude-observability-gui` ruleset id 20203739 ("main"), created 2026-08-01.
+Source of truth: the two ruleset files in this repo, [`rulesets/main.json`](rulesets/main.json) (the default branch) and [`rulesets/release-branches.json`](rulesets/release-branches.json) (`v*/main`). The replication commands below apply them as they are, apart from the per-repo check names. A repo's live rulesets are checked against the files with `scripts/check-ruleset.sh` ("Checking a repo against the standard" below), never the other way round.
+
+History: the JSON was first copied from `tkforgeworks/anvil`'s ruleset 16447467, read 2026-08-01, and anvil stayed the reference until 2026-11-28, when the files moved here (TKFW-113). `claude-observability-gui` was the first mirror (ruleset 20203739, 2026-08-01).
 
 ## Mechanism
 
-Protection is implemented as a **repository ruleset** (`POST /repos/{owner}/{repo}/rulesets`), NOT classic branch protection (`PUT /repos/.../branches/.../protection`). Anvil has no classic protection configured — do not use that API when replicating.
+Protection is implemented as a **repository ruleset** (`POST /repos/{owner}/{repo}/rulesets`), NOT classic branch protection (`PUT /repos/.../branches/.../protection`). The standard uses no classic protection — do not use that API when replicating.
 
 **Plan requirement:** repository rulesets on **private/internal** repos require GitHub Team or Enterprise Cloud — they are not available on the Free plan for private repos (public repos get rulesets on any plan). If a future tkforgeworks repo is private on Free, the `POST` below will fail on permissions/plan, not on anything in this doc. Confirm org plan before assuming this standard applies as-is.
 
 ## What the ruleset enforces (on the default branch)
+
+`rulesets/main.json`:
 
 | Rule | Setting | Effect |
 |---|---|---|
@@ -20,7 +23,7 @@ Protection is implemented as a **repository ruleset** (`POST /repos/{owner}/{rep
 | `bypass_actors` | `[]` (empty) | Nobody can bypass, including admins (`current_user_can_bypass: never`) |
 | `enforcement` | `active` | Live immediately |
 
-Ref condition: `include: ["refs/heads/master", "refs/heads/main"]`, `exclude: []` — covers either default-branch name so the same ruleset JSON works in repos that use `master` or `main`. (anvil used `master` until 2026-10-11; every tkforgeworks repo's default branch is now `main`, and anvil's own ruleset is trimmed to `refs/heads/main`.) **New repos should trim this to their actual default branch name** rather than cargo-culting both — including a branch name that doesn't exist is harmless, but it's noise, and if a repo's default branch is neither `main` nor `master` (e.g. `develop`, `trunk`), the ruleset silently protects nothing until the include list is corrected.
+Ref condition: `include: ["refs/heads/main"]`, `exclude: []`. Every tkforgeworks repo's default branch is `main`. A repo whose default branch is something else (e.g. `develop`, `trunk`) changes `include` before applying, or the ruleset silently protects nothing. Older copies of this JSON listed both `refs/heads/main` and `refs/heads/master` (anvil used `master` until 2026-10-11); claude-observability-gui's ruleset still does, which is harmless.
 
 Release branches (`vX.Y.Z/main`) get a **second, lighter ruleset** (below): no force-push, no deletion, and deliberately *no* PR rule and *no* required check, because the release scripts push version-bump commits straight to the release branch and a required check rejects any direct push whose commit hasn't already passed it. The branching model and the reasoning live in `docs/branching-and-release.md`.
 
@@ -30,15 +33,19 @@ Apply this ruleset only **after** the repo's CI workflow exists, runs on `pull_r
 
 ## Per-repo adaptation (the ONLY thing that changes)
 
-The `required_status_checks[].context` must equal the repo's CI **job name** (job-level `name:` if set, else the job key in the workflow YAML):
+The `required_status_checks[].context` must equal the repo's CI **job name** (job-level `name:` if set, else the job key in the workflow YAML; `<caller job> / <reusable job>` for a reusable workflow):
 
-| Repo | CI job / context |
-|---|---|
-| anvil | `validate` |
-| claude-observability-gui | `typecheck-and-test` |
-| lazy-sleeper-app | `ci / ci` (caller job `ci` → reusable job `ci`) |
-| cheesy-scribe | `ci / ci` (caller job `ci` → reusable job `ci`); rulesets 20916528 (`main`) and 22367582 (`release-branches`) |
-| .github | `ci` (a plain job in its own `ci.yml`, no reusable workflow); ruleset 28302645 (`main`, `refs/heads/main` only). No `release-branches` ruleset: the repo is unversioned. |
+| Repo | Required checks | Rulesets |
+|---|---|---|
+| anvil | `ci / ci`, `core / ci`: two caller jobs into `ci-flutter.yml`, one for the app at the repo root and one for `packages/anvil_core` (a pub workspace member) | 16447467 (`main`), 22348077 (`release-branches`) |
+| claude-observability-gui | `typecheck-and-test` | 20203739 (`main`; `include` also lists `master`) |
+| lazy-sleeper-app | `ci / ci` (caller job `ci` → reusable job `ci`) | 21023856 (`main`) |
+| cheesy-scribe | `ci / ci` | 20916528 (`main`), 22367582 (`release-branches`) |
+| forge-core | `ci / ci` | 24830613 (`main`), 24830577 (`release-branches`) |
+| forge-ui | `ci / ci` | 24830672 (`main`), 24830561 (`release-branches`) |
+| .github | `ci` (a plain job in its own `ci.yml`, no reusable workflow) | 28302645 (`main`). No `release-branches` ruleset: the repo is unversioned. |
+
+Every ruleset in the table matched `rulesets/` when checked with `scripts/check-ruleset.sh` on 2026-11-28.
 
 A wrong context blocks every PR forever (the required check never reports). Verify with:
 `grep -A2 "^jobs:" .github/workflows/ci.yml`
@@ -47,59 +54,24 @@ Also verify the CI workflow actually runs on PRs targeting the default branch (`
 
 **Nested reusable workflows change the check name.** A reusable workflow that calls another one (`release-flutter.yml` calls `ci-flutter.yml` as its `gate` job) produces check names like `release / gate / ci` rather than a single flat job name. Update `required_status_checks[].context` to match via the update flow below whenever a repo switches its CI to one of these standards, or the ruleset waits forever on a context that no longer reports.
 
-**Multiple required checks:** the examples above assume one CI job gates merge. If a repo has separate jobs that should all be required (e.g. `lint`, `test`, `build` as independent jobs rather than steps in one job), add one entry per job to the `required_status_checks` array:
-
-```json
-"required_status_checks": [
-  { "context": "lint", "integration_id": 15368 },
-  { "context": "test", "integration_id": 15368 },
-  { "context": "build", "integration_id": 15368 }
-]
-```
+**Multiple required checks:** if a repo has several jobs that should all be required (anvil's `ci / ci` and `core / ci`, or `lint`, `test`, `build` as independent jobs), list them all in `CHECKS` in the replication command, e.g. `CHECKS='["ci / ci", "core / ci"]'`.
 
 Each entry is independently subject to the same "must have reported at least once" prerequisite above.
 
 ## Replication command
 
+Takes `rulesets/main.json` from this repo's `main` and swaps in the repo's check names. Read the names from a real PR run in that repo, never guess them.
+
 ```sh
-gh api repos/tkforgeworks/<REPO>/rulesets --method POST --input - <<'JSON'
-{
-  "name": "main",
-  "target": "branch",
-  "enforcement": "active",
-  "conditions": {
-    "ref_name": { "include": ["refs/heads/main", "refs/heads/master"], "exclude": [] }
-  },
-  "rules": [
-    { "type": "deletion" },
-    { "type": "non_fast_forward" },
-    {
-      "type": "pull_request",
-      "parameters": {
-        "required_approving_review_count": 0,
-        "dismiss_stale_reviews_on_push": false,
-        "required_reviewers": [],
-        "require_code_owner_review": false,
-        "require_last_push_approval": false,
-        "required_review_thread_resolution": false,
-        "allowed_merge_methods": ["merge", "squash", "rebase"]
-      }
-    },
-    {
-      "type": "required_status_checks",
-      "parameters": {
-        "strict_required_status_checks_policy": true,
-        "do_not_enforce_on_create": false,
-        "required_status_checks": [
-          { "context": "<CI_JOB_NAME>", "integration_id": 15368 }
-        ]
-      }
-    }
-  ],
-  "bypass_actors": []
-}
-JSON
+CHECKS='["ci / ci"]'   # the repo's required checks
+gh api repos/tkforgeworks/.github/contents/docs/rulesets/main.json -H 'Accept: application/vnd.github.raw' \
+  | jq --argjson checks "$CHECKS" \
+      '(.rules[] | select(.type == "required_status_checks") | .parameters.required_status_checks)
+         = [$checks[] | {context: ., integration_id: 15368}]' \
+  | gh api repos/tkforgeworks/<REPO>/rulesets --method POST --input -
 ```
+
+Then run `scripts/check-ruleset.sh <REPO> <new id>` (below) and add the repo to the table above.
 
 `integration_id: 15368` is the GitHub Actions app — it pins the check to Actions so a differently-sourced check with the same name can't satisfy the rule. Keep it as-is.
 
@@ -108,22 +80,11 @@ JSON
 The second ruleset every repo on the version-branch flow gets. Same repo, separate ruleset, name `release-branches`:
 
 ```sh
-gh api repos/tkforgeworks/<REPO>/rulesets --method POST --input - <<'JSON'
-{
-  "name": "release-branches",
-  "target": "branch",
-  "enforcement": "active",
-  "conditions": {
-    "ref_name": { "include": ["refs/heads/v*/main"], "exclude": [] }
-  },
-  "rules": [
-    { "type": "deletion" },
-    { "type": "non_fast_forward" }
-  ],
-  "bypass_actors": []
-}
-JSON
+gh api repos/tkforgeworks/.github/contents/docs/rulesets/release-branches.json -H 'Accept: application/vnd.github.raw' \
+  | gh api repos/tkforgeworks/<REPO>/rulesets --method POST --input -
 ```
+
+`rulesets/release-branches.json` applies unchanged: nothing in it is per-repo.
 
 What it does and doesn't do, on purpose:
 
@@ -169,14 +130,12 @@ Step 5 of the flow in `docs/branching-and-release.md` deletes the old release br
 The commands above are `POST` (create) — re-running one against a repo that already has a ruleset of that name will fail on the duplicate name rather than update it. To change a mirrored ruleset (new CI job name, added check, adjusted parameters):
 
 1. Find the ruleset id: `gh api repos/tkforgeworks/<REPO>/rulesets` (look for `"name": "main"` or `"release-branches"`, note its `"id"`)
-2. `PUT` it with the full desired body (partial updates are not merged — send the complete rule set):
+2. `PUT` it with the full desired body (partial updates are not merged — send the complete rule set). Build the body from `rulesets/` exactly as the replication command does, and change only the last line:
    ```sh
-   gh api repos/tkforgeworks/<REPO>/rulesets/<ID> --method PUT --input - <<'JSON'
-   { ...same shape as the POST body... }
-   JSON
+     | gh api repos/tkforgeworks/<REPO>/rulesets/<ID> --method PUT --input -
    ```
    The endpoint is `PUT`, **not `PATCH`** — `PATCH` returns `404 Not Found` on `/repos/{owner}/{repo}/rulesets/{id}` (verified 2026-08-28 adding `ci / ci` to lazy-sleeper-app's ruleset; `PUT` with the same body worked first time).
-3. Re-run the verification steps below to confirm the change took.
+3. Run `scripts/check-ruleset.sh <REPO> <ID>` and the verification steps below to confirm the change took.
 
 ## Operational consequences to document for future repos
 
@@ -199,7 +158,18 @@ Done once so far: anvil `master` → `main` on 2026-10-11 (ANVL-145, anvil PR #2
 4. **`PUT` the ruleset** (see "Updating an existing ruleset"): trim `include` to the new name and rename the ruleset to match. Read the rules back and diff them against the pre-change body to confirm nothing else moved.
 5. **Update the repo's own references in a topic PR into the release branch**, not into the default branch: the CI trigger filters, the release workflow's push trigger **and** its branch gates in the same commit (changing only the trigger makes the default branch look like a version branch, so an RC version landing there would publish), the release scripts' PR base, and the repo's `CLAUDE.md`.
 
-Until that PR reaches the default branch through the next release PR, the workflow files on the default branch still name the old branch. For anvil that means pushes to `main` do not trigger `release.yml` in the meantime, which is fine because nothing is waiting to release. Not yet observed end to end: anvil's 0.1.6 release PR will be the first run of `validate` and the release against `main`.
+Until that PR reaches the default branch through the next release PR, the workflow files on the default branch still name the old branch. For anvil that means pushes to `main` do not trigger `release.yml` in the meantime, which is fine because nothing is waiting to release. Observed end to end on 2026-10-11: anvil's 0.1.6 release PR (#28, `v0.1.6/main` into `main`) merged at 20:39 UTC, and the release run on `main` published `v0.1.6` at 20:45 UTC.
+
+## Checking a repo against the standard
+
+```sh
+scripts/check-ruleset.sh <REPO> <ID>                     # a main ruleset
+scripts/check-ruleset.sh <REPO> <ID> release-branches   # a release-branch ruleset
+```
+
+Run it from a checkout of this repo. It prints the repo's `include` list and required checks, which differ per repo on purpose, and diffs everything else against `rulesets/`. It ignores two `pull_request` fields GitHub fills in itself (`dismissal_restriction`, `require_extra_approval_for_unattributed_changes`) and exits 1 on any other difference. Run it after creating or updating a ruleset, and whenever `rulesets/` changes, against every repo in the table.
+
+When the standard changes, change the files in `rulesets/` first, then `PUT` each adopter's ruleset from them (see "Updating an existing ruleset").
 
 ## Verification
 

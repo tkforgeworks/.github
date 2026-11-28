@@ -1,7 +1,7 @@
 # CI for this repo itself (TKFW-115). Not a reusable workflow: the shared
 # ci-*.yml files are for the toolchains other repos build with, and nothing
 # here builds. This lints what the repo ships instead: the workflows, the
-# shell and Node scripts, and the docs' relative links.
+# shell and Node scripts, the docs' relative links and the ruleset JSON.
 #
 # Trigger envelope as in docs/ci-standards.md, minus 'v*/main': this repo is
 # unversioned and has no release branches. The branch ruleset on main
@@ -58,3 +58,7 @@ jobs:
 
       - name: Check relative Markdown links
         run: node scripts/check-links.js
+
+      # The org ruleset standard (docs/branch-protection-ruleset.md).
+      - name: Check ruleset JSON parses
+        run: jq empty docs/rulesets/*.json

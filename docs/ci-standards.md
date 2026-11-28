@@ -187,7 +187,12 @@ platform builds — those live in `release-flutter.yml`. Job is named `ci`
 Validated by `lazy-sleeper-app` (LS-39 PR #1, 2026-08-28): passed unchanged,
 ~1m25s–2m05s on `ubuntu-latest` with `flutter-version: '3.47.2'`. Also
 adopted by `cheesy-scribe` (CHEESE-16, 2026-09-06; Android only, same pin,
-~2–4 min with its widget-test suite). Adopter notes:
+~2–4 min with its widget-test suite), and by `anvil` for its 0.2.0 Flutter
+rewrite. Anvil is a pub workspace, and a bare `flutter test` only runs the
+package it is invoked in, so its `ci.yml` calls this workflow twice: `ci`
+for the app at the repo root and `core` with
+`working-directory: packages/anvil_core`. Its ruleset requires both,
+`ci / ci` and `core / ci`. Adopter notes:
 
 - **Pin `flutter-version`.** Empty means latest stable, which drifts.
 - `dart format` does **not** honour `analysis_options.yaml` excludes — every
