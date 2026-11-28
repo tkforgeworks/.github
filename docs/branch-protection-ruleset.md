@@ -38,6 +38,7 @@ The `required_status_checks[].context` must equal the repo's CI **job name** (jo
 | claude-observability-gui | `typecheck-and-test` |
 | lazy-sleeper-app | `ci / ci` (caller job `ci` → reusable job `ci`) |
 | cheesy-scribe | `ci / ci` (caller job `ci` → reusable job `ci`); rulesets 20916528 (`main`) and 22367582 (`release-branches`) |
+| .github | `ci` (a plain job in its own `ci.yml`, no reusable workflow); ruleset 28302645 (`main`, `refs/heads/main` only). No `release-branches` ruleset: the repo is unversioned. |
 
 A wrong context blocks every PR forever (the required check never reports). Verify with:
 `grep -A2 "^jobs:" .github/workflows/ci.yml`

@@ -1,0 +1,60 @@
+# CI for this repo itself (TKFW-115). Not a reusable workflow: the shared
+# ci-*.yml files are for the toolchains other repos build with, and nothing
+# here builds. This lints what the repo ships instead: the workflows, the
+# shell and Node scripts, and the docs' relative links.
+#
+# Trigger envelope as in docs/ci-standards.md, minus 'v*/main': this repo is
+# unversioned and has no release branches. The branch ruleset on main
+# requires this job's check, `ci`.
+name: ci
+
+on:
+  push:
+    branches-ignore: [main]
+  pull_request:
+    branches: [main]
+
+concurrency:
+  group: ci-${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.number) || github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  ci:
+    runs-on: ubuntu-latest
+    env:
+      ACTIONLINT_VERSION: 1.7.12
+      ACTIONLINT_SHA256: 8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8
+      # Warning and above. The info/style findings (unquoted $GITHUB_OUTPUT,
+      # grouped redirects) are noise for these scripts.
+      SHELLCHECK_OPTS: --severity=warning
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+
+      - name: Install actionlint
+        run: |
+          tarball="actionlint_${ACTIONLINT_VERSION}_linux_amd64.tar.gz"
+          curl -fsSLO "https://github.com/rhysd/actionlint/releases/download/v${ACTIONLINT_VERSION}/${tarball}"
+          echo "${ACTIONLINT_SHA256}  ${tarball}" | sha256sum -c -
+          tar xzf "${tarball}" actionlint
+          rm "${tarball}"
+
+      # actionlint also runs shellcheck (preinstalled on the runner) over
+      # every run: block, honouring SHELLCHECK_OPTS.
+      - name: Lint workflows
+        run: ./actionlint -color
+
+      - name: Lint shell scripts
+        run: git ls-files -z '*.sh' | xargs -0 shellcheck
+
+      - name: Check Node script syntax
+        run: git ls-files -z 'scripts/*.js' | xargs -0 -n1 node --check
+
+      - name: Check relative Markdown links
+        run: node scripts/check-links.js

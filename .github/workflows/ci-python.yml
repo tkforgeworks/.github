@@ -104,7 +104,7 @@ jobs:
             -e POSTGRES_PASSWORD='${{ inputs.postgres-password }}' \
             -e POSTGRES_DB='${{ inputs.postgres-db }}' \
             -p 5432:5432 '${{ inputs.postgres-image }}'
-          for i in $(seq 1 30); do
+          for _ in $(seq 1 30); do
             if docker exec ci-postgres pg_isready -U '${{ inputs.postgres-user }}' >/dev/null 2>&1; then
               echo "Postgres ready"; break
             fi
