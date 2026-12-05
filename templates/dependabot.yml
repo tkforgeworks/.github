@@ -1,10 +1,19 @@
 # Template — dependabot.yml is NOT inherited from the org .github repo; copy
 # to <repo>/.github/dependabot.yml and delete the ecosystems that don't apply.
 # Weekly, grouped, so it produces one PR per ecosystem instead of a flood.
+#
+# target-branch: every entry names the ACTIVE release branch (vX.Y.Z/main),
+# so update PRs land where the next release is built, not on main. Change all
+# of them each time a new release branch is cut. Dependabot reads this file
+# only from the default branch, so the change goes in a PR straight into main
+# (docs/branching-and-release.md, "Dependabot"). Security updates ignore
+# target-branch and always open against main: retarget those by hand.
+# A repo with no release pipeline still has a vX.Y.Z/main and targets it.
 version: 2
 updates:
   - package-ecosystem: github-actions
     directory: /
+    target-branch: vX.Y.Z/main   # the active release branch
     schedule:
       interval: weekly
     groups:
@@ -13,6 +22,7 @@ updates:
 
   - package-ecosystem: npm
     directory: /
+    target-branch: vX.Y.Z/main   # the active release branch
     schedule:
       interval: weekly
     groups:
@@ -21,6 +31,7 @@ updates:
 
   - package-ecosystem: uv
     directory: /
+    target-branch: vX.Y.Z/main   # the active release branch
     schedule:
       interval: weekly
     groups:
@@ -29,5 +40,6 @@ updates:
 
   - package-ecosystem: pub
     directory: /
+    target-branch: vX.Y.Z/main   # the active release branch
     schedule:
       interval: weekly

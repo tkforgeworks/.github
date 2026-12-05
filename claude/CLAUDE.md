@@ -55,10 +55,15 @@ Behavior: version-bump and merge commits are filtered out; subjects split into
 **Changes** vs **Bug Fixes** (fix subjects start with `Fix` or
 `<TICKET>-N: Fix ...`); Jira ticket keys auto-link when `JIRA_BASE_URL` +
 `ticket-prefix` are set. Stable releases diff against the previous *stable*
-tag so final notes span all RCs. Supports both tag-triggered (tag exists
+tag so final notes span all RCs. Dependabot commits (author
+`dependabot[bot]`) go in a **Dependencies** section, one line per dependency:
+grouped updates split via the body's "Updates `x` from A to B" lines, and a
+dependency bumped more than once in the release collapses to first-from →
+last-to (TKFW-114; tests in `scripts/generate-release-notes.test.js`, run
+by `ci.yml`). Supports both tag-triggered (tag exists
 already) and push-triggered (pass `release-version` explicitly) callers.
 Commits whose changed files all match the exclude list are skipped (defaults
-`.claude/**`, `**/CLAUDE.md`, `AGENTS.md`; extend with the `exclude-paths`
+`.claude/**`, `**/CLAUDE.md`, `AGENTS.md`, `.github/dependabot.yml`; extend with the `exclude-paths`
 input, replace with `exclude-default-paths: false`), and identical subjects
 appear once (TKFW-92).
 
@@ -223,7 +228,10 @@ itself (28302645, `ci`; no release-branch ruleset).
   `CONTRIBUTING.md`, `.github/PULL_REQUEST_TEMPLATE.md`,
   `.github/ISSUE_TEMPLATE/{bug_report,feature_request}.md` + `config.yml`.
   All stubs (marked `<!-- STUB -->`).
-- `templates/` (must be copied per repo — NOT inherited): `dependabot.yml`,
+- `templates/` (must be copied per repo — NOT inherited): `dependabot.yml`
+  (every entry sets `target-branch` to the active `vX.Y.Z/main`; retargeted
+  by a PR straight into `main` when a release branch is cut, the one
+  exception to release-PR-only `main` — branching doc "Dependabot"),
   `CODEOWNERS` (`@tkm3d1a`), `.gitattributes` (from homelab), `.editorconfig`,
   `claude-settings.json` (commit-reminder hook, wording identical to anvil's),
   `CLAUDE.md` skeleton.
@@ -317,6 +325,15 @@ itself (28302645, `ci`; no release-branch ruleset).
 Newest first. One entry per notable change — what changed and why, not a
 line-by-line diff (git history already has that).
 
+- **2026-11-28** — Dependabot pointed at release branches (TKFW-114).
+  `templates/dependabot.yml` sets `target-branch` on every entry; the
+  branching doc gained a "Dependabot" section: the retarget is a PR
+  straight into `main` (Dependabot reads config only from the default
+  branch), security updates still open on `main` and are retargeted by
+  hand, and a finished release branch is deleted only once `target-branch`
+  names the next. Release notes list Dependabot updates in their own
+  section, one line per dependency, repeats merged (Tim, 2026-11-28);
+  `.github/dependabot.yml`-only commits are excluded by default.
 - **2026-11-28** — Anvil's 0.2.0 Flutter rewrite written into the org docs,
   and the ruleset standard moved into this repo (TKFW-113). The JSON now
   lives in `docs/rulesets/`, the replication commands fetch it, and
