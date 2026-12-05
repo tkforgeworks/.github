@@ -9,6 +9,12 @@
  * "Changes"; Jira ticket keys are linked when configured. Commits changing only
  * excluded paths are skipped; identical trimmed subjects appear once (first wins).
  *
+ * Dependabot commits (author dependabot[bot]) go in their own "Dependencies"
+ * section, one line per dependency: "Bump <name> from <A> to <B>". A grouped
+ * update is split into its dependencies (read from the commit body's
+ * "Updates `name` from A to B" lines), and a dependency bumped more than once
+ * in the release collapses to one line from its first "from" to its last "to".
+ *
  * A stable release (no prerelease suffix in the tag) diffs against the
  * previous STABLE tag, so final-release notes span all release candidates.
  * A first stable release has no such tag and covers the whole history.
@@ -27,7 +33,7 @@
  *
  *  EXCLUDE_PATHS    newline-separated globs added to the default excludes
  *  EXCLUDE_DEFAULT_PATHS  false disables defaults (the .claude tree, CLAUDE.md
- *                   at any depth, and root AGENTS.md)
+ *                   at any depth, root AGENTS.md, and .github/dependabot.yml)
  *
  * Canonical home: tkforgeworks/.github — consume via the release-notes.yml
  * reusable workflow rather than copying this file into repos.
@@ -74,11 +80,17 @@ function findPreviousTag(current, tags) {
 
 function getCommits(since) {
   const range = since ? `${since}..HEAD` : 'HEAD'
-  const raw = git(`-c core.quotePath=false log ${range} --no-merges --name-only -z --format="%x1e%h%x00%s"`)
+  const raw = git(`-c core.quotePath=false log ${range} --no-merges --name-only -z --format="%x1e%h%x00%an%x00%s%x00%b%x00"`)
   if (!raw) return []
   return raw.split('\x1e').filter(Boolean).map((record) => {
-    const [hash, message, ...files] = record.split('\0')
-    return { hash, message: message.trim(), files: files.map((file) => file.replace(/^\n/, '')).filter(Boolean) }
+    const [hash, author, message, body, ...files] = record.split('\0')
+    return {
+      hash,
+      author,
+      message: message.trim(),
+      body: body || '',
+      files: files.map((file) => file.replace(/^\n/, '')).filter(Boolean),
+    }
   })
 }
 
@@ -107,7 +119,7 @@ function globToRegExp(glob) {
 
 function excludePatterns() {
   const defaults = process.env.EXCLUDE_DEFAULT_PATHS === 'false'
-    ? [] : ['.claude/**', '**/CLAUDE.md', 'AGENTS.md']
+    ? [] : ['.claude/**', '**/CLAUDE.md', 'AGENTS.md', '.github/dependabot.yml']
   const extra = (process.env.EXCLUDE_PATHS || '').split('\n').map((path) => path.trim()).filter(Boolean)
   return [...defaults, ...extra].map(globToRegExp)
 }
@@ -118,6 +130,9 @@ function filterCommits(commits) {
   return commits.filter((commit) => {
     if (isReleaseBump(commit.message)) return false
     if (commit.files.length > 0 && commit.files.every((file) => patterns.some((pattern) => pattern.test(file)))) return false
+    // Dependabot subjects repeat ("Bump the actions group with 2 updates");
+    // dependencyLines() merges those by dependency instead.
+    if (isDependabot(commit)) return true
     if (seen.has(commit.message)) return false
     seen.add(commit.message)
     return true
@@ -126,6 +141,56 @@ function filterCommits(commits) {
 
 function isReleaseBump(msg) {
   return /^Release\b/i.test(msg) || /^\d+\.\d+\.\d+/i.test(msg)
+}
+
+function isDependabot(commit) {
+  return /^dependabot(-preview)?\[bot\]$/.test(commit.author || '')
+}
+
+// One commit's updates as [{ verb, name, from, to, dir }]. Body lines cover
+// grouped and multi-dependency updates; the subject covers a single one.
+// Returns [] if neither parses, and the caller keeps the subject as-is.
+function parseDependabot(commit) {
+  const updates = []
+  for (const m of commit.body.matchAll(/^Updates `([^`]+)` from (\S+) to (\S+?)(?: in (\/\S*))?\s*$/gm)) {
+    updates.push({ verb: 'Bump', name: m[1], from: m[2], to: m[3], dir: m[4] || '' })
+  }
+  if (updates.length > 0) return updates
+  const subject = commit.message.replace(/\s+\(#\d+\)$/, '')
+  const m = subject.match(/^(?:[\w-]+(?:\([\w-]+\))?:\s*)?(bump|update) (\S+)( requirement)? from (\S+) to (\S+?)(?: in (.+))?$/i)
+  if (!m) return []
+  const where = m[6] || ''
+  return [{
+    verb: m[1][0].toUpperCase() + m[1].slice(1).toLowerCase(),
+    name: m[2] + (m[3] || ''),
+    from: m[4],
+    to: m[5],
+    dir: where.startsWith('/') ? where : '',
+  }]
+}
+
+// Commits arrive newest first, so walk them oldest first: a dependency's
+// line runs from its earliest "from" to its latest "to".
+function dependencyLines(commits) {
+  const byDependency = new Map()
+  const unparsed = []
+  for (const commit of [...commits].reverse()) {
+    const updates = parseDependabot(commit)
+    if (updates.length === 0) {
+      if (!unparsed.includes(commit.message)) unparsed.push(commit.message)
+      continue
+    }
+    for (const u of updates) {
+      const key = `${u.name}\0${u.dir}`
+      const seen = byDependency.get(key)
+      if (seen) seen.to = u.to
+      else byDependency.set(key, { ...u })
+    }
+  }
+  const lines = [...byDependency.values()]
+    .sort((a, b) => a.name.localeCompare(b.name) || a.dir.localeCompare(b.dir))
+    .map((u) => `${u.verb} ${u.name} from ${u.from} to ${u.to}${u.dir && u.dir !== '/' ? ` in ${u.dir}` : ''}`)
+  return [...lines, ...unparsed]
 }
 
 function isFix(msg) {
@@ -156,8 +221,11 @@ function run() {
 
   const fixes = []
   const changes = []
+  const dependabot = []
   for (const c of filtered) {
-    if (isFix(c.message)) {
+    if (isDependabot(c)) {
+      dependabot.push(c)
+    } else if (isFix(c.message)) {
       fixes.push(c)
     } else {
       changes.push(c)
@@ -173,6 +241,11 @@ function run() {
   if (fixes.length > 0) {
     lines.push('### Bug Fixes')
     for (const c of fixes) lines.push(`- ${linkTickets(c.message)}`)
+    lines.push('')
+  }
+  if (dependabot.length > 0) {
+    lines.push('### Dependencies')
+    for (const line of dependencyLines(dependabot)) lines.push(`- ${line}`)
     lines.push('')
   }
 

@@ -47,7 +47,7 @@ on:
         type: string
         default: ''
       exclude-default-paths:
-        description: 'Exclude commits changing only .claude/**, **/CLAUDE.md, or AGENTS.md'
+        description: 'Exclude commits changing only .claude/**, **/CLAUDE.md, AGENTS.md, or .github/dependabot.yml'
         required: false
         type: boolean
         default: true

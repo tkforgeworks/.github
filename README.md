@@ -33,7 +33,7 @@ jobs:
           body: ${{ needs.release-notes.outputs.body }}
 ```
 
-Set a `JIRA_BASE_URL` repo (or org) variable, e.g. `https://tkforgeworks.atlassian.net/browse`. Commit-subject discipline is the contract: subjects become changelog lines, and `Fix ...` prefixes drive the Bug Fixes section.
+Set a `JIRA_BASE_URL` repo (or org) variable, e.g. `https://tkforgeworks.atlassian.net/browse`. Commit-subject discipline is the contract: subjects become changelog lines, and `Fix ...` prefixes drive the Bug Fixes section. Dependabot commits go in a separate Dependencies section, one line per dependency: grouped updates are split into their packages, and a dependency bumped more than once in a release collapses to one line from its first version to its last.
 
 Adopters: every `release-flutter.yml` caller (`lazy-sleeper-app`, `cheesy-scribe`, `anvil`), which gets it through that workflow (it passes `release-version` itself), and `claude-observability-gui`, whose own `release.yml` calls it and passes `release-version`.
 
@@ -100,7 +100,7 @@ Adopters: `lazy-sleeper-app` (source, LS-73 PR #14; validated end to end by `v0.
 
 Files at this repo's root / `.github/` are **inherited by every public org repo that lacks its own**: `SECURITY.md`, `CONTRIBUTING.md`, `.github/PULL_REQUEST_TEMPLATE.md`, `.github/ISSUE_TEMPLATE/`. All are deliberately short stubs — refine as needed.
 
-Files GitHub does **not** inherit live under [`templates/`](templates/) and must be copied into each repo: `dependabot.yml` (grouped weekly, delete unused ecosystems), `CODEOWNERS`, `.gitattributes` (LF/CRLF policy for Windows + WSL, promoted from homelab), `.editorconfig`, `claude-settings.json` (the "CLAUDE.md CHECK REQUIRED" pre-commit hook used in anvil/cheesy-scribe/lazy-sleeper-app), `CLAUDE.md` (skeleton with the org-standard process sections; convention is `<repo>/.claude/CLAUDE.md`), and `NOTICE` (see Licensing below).
+Files GitHub does **not** inherit live under [`templates/`](templates/) and must be copied into each repo: `dependabot.yml` (grouped weekly, delete unused ecosystems; every entry's `target-branch` must name the repo's active `vX.Y.Z/main` and changes, by a PR straight into `main`, each time a release branch is cut — see [`docs/branching-and-release.md`](docs/branching-and-release.md#dependabot)), `CODEOWNERS`, `.gitattributes` (LF/CRLF policy for Windows + WSL, promoted from homelab), `.editorconfig`, `claude-settings.json` (the "CLAUDE.md CHECK REQUIRED" pre-commit hook used in anvil/cheesy-scribe/lazy-sleeper-app), `CLAUDE.md` (skeleton with the org-standard process sections; convention is `<repo>/.claude/CLAUDE.md`), and `NOTICE` (see Licensing below).
 
 ### Licensing
 
