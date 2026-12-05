@@ -8,7 +8,7 @@ One mans dream to make it out, and build the things he wants.  No deadlines, no 
 
 See [`docs/branching-and-release.md`](docs/branching-and-release.md). Every repo, with or without a release pipeline: `main` is the released state; work accumulates on a `vX.Y.Z/main` release branch named for the version it will ship; topic branches are `vX.Y.Z/<KEY>-N-topic` and PR into the release branch; the release branch reaches `main` via a release PR. RCs are cut from the release branch, the stable release on merge. The doc covers how X.Y.Z is chosen, what the manifest version means per toolchain, and why release branches get only force-push/deletion protection (a required check would reject the scripts' direct bump pushes).
 
-Adopters: `lazy-sleeper-app` (`v0.1.0/main`, first on the full flow), `cheesy-scribe` (`v0.2.0/main`; first stable release through the flow, `v0.1.0`, 2026-10-12), `anvil` (`v0.2.0/main`; `v0.2.0-rc.1` and `-rc.2` cut from it, 2026-11-04).
+Adopters: `lazy-sleeper-app` (`v0.1.0/main`, first on the full flow), `cheesy-scribe` (`v0.4.0/main`; first stable release through the flow, `v0.1.0`, 2026-10-12), `anvil` (`v0.2.0/main`; `v0.2.0-rc.1` and `-rc.2` cut from it, 2026-11-04), `claude-observability-gui` (`v2.0.1/main`; `v2.0.0` shipped through the flow, 2026-11-28).
 
 ### Release notes generation
 
