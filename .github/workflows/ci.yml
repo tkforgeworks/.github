@@ -1,7 +1,8 @@
 # CI for this repo itself (TKFW-115). Not a reusable workflow: the shared
 # ci-*.yml files are for the toolchains other repos build with, and nothing
 # here builds. This lints what the repo ships instead: the workflows, the
-# shell and Node scripts (and the release-notes generator's tests), the
+# shell and Node scripts (and the tests of the release-notes generator and
+# the release announcer), the
 # docs' relative links and the ruleset JSON.
 #
 # Trigger envelope as in docs/ci-standards.md, minus 'v*/main': this repo is
@@ -57,8 +58,8 @@ jobs:
       - name: Check Node script syntax
         run: git ls-files -z 'scripts/*.js' | xargs -0 -n1 node --check
 
-      - name: Test the release-notes generator
-        run: node --test scripts/generate-release-notes.test.js
+      - name: Test the release-notes generator and the release announcer
+        run: node --test scripts/generate-release-notes.test.js scripts/announce-release.test.js
 
       - name: Check relative Markdown links
         run: node scripts/check-links.js

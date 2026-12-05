@@ -22,6 +22,7 @@ sync when shared items are added, changed, or adopted elsewhere.
   `release-branches.json`); `scripts/check-ruleset.sh` checks repos against it
 - `.github/workflows/ci.yml` — this repo's own CI (not reusable): one job,
   `ci`, running actionlint, shellcheck (`--severity=warning`), `node --check`,
+  the `node:test` suites (release-notes generator, release announcer),
   `scripts/check-links.js` (relative links + `#heading` anchors in every
   tracked `.md`) and `jq empty` on `docs/rulesets/*.json`. Ruleset 28302645
   on `main` requires `ci`, no bypass, so changes here go through a PR like
@@ -222,6 +223,32 @@ itself (28302645, `ci`; no release-branch ruleset).
   (`uses: tkforgeworks/.github/...@main`, delete local copy) is a PR on its
   side, followed by an RC to prove the org-hosted copy.
 
+### Release announcements — `announce-release.yml` + `scripts/announce-release.js`
+
+- TKFW-101 (2026-12-05). Posts a published release (stable or RC) to the
+  product's Discord channel as one embed: title `<product> <tag>` linking to
+  the release, ` (pre-release)` + amber for RCs, green for stable; the notes
+  as the description (`## What's Changed` dropped, headings bold, cut at a
+  whole line to 4096 chars with a full-notes link); footer `owner/repo`;
+  `timestamp` = `publishedAt`; `allowed_mentions.parse: []`.
+- Called as an `announce` job chained after the release job (a release
+  published with `GITHUB_TOKEN` starts no `on: release` workflow). Inputs
+  `tag` (required), `repository`, `product-name`, `announce-prereleases`,
+  `dry-run`. The workflow runs `gh release view` itself, so callers pass only
+  the tag. Checks out this repo at `main` for callers and at the dispatched
+  commit for manual runs here.
+- Secret `DISCORD_RELEASE_WEBHOOK_URL`, one per repo (one channel per
+  product), passed explicitly by the caller. `required: false` at the
+  workflow level so a dry run needs none; a real post without it fails with a
+  readable error. This repo's own copy is the test channel's webhook (private
+  test server), used by manual dispatches.
+- Posting: `POST <webhook>?wait=true`; 429 waits `retry_after`, 5xx waits 2 s,
+  each retried once; errors carry the status and Discord's body, never the
+  URL (fetch errors report only their code). Tests in
+  `scripts/announce-release.test.js` run against a local HTTP server.
+- Onboarding runbook: README, "Release announcements (Discord)". Pilot:
+  cheesy-scribe (CHEESE-86). hearth's README links here (its tools table).
+
 ### Community health files & `templates/`
 
 - Inherited org-wide by public repos without their own: `SECURITY.md`,
@@ -325,6 +352,15 @@ itself (28302645, `ci`; no release-branch ruleset).
 Newest first. One entry per notable change — what changed and why, not a
 line-by-line diff (git history already has that).
 
+- **2026-12-05** — Release announcer (TKFW-101). New reusable
+  `announce-release.yml` + `scripts/announce-release.js` post each published
+  release with its notes to the product's Discord channel through a per-repo
+  `DISCORD_RELEASE_WEBHOOK_URL` webhook secret; README gained the onboarding
+  runbook. Decided with Tim on top of the ticket spec: green/amber embed
+  colours, name and avatar set on the webhook (not in the payload), dry run
+  needs no secret (so the secret is `required: false`), truncation at a whole
+  line, one retry on 5xx as well as 429, and posting tests against a local
+  HTTP server. Pilot adopter cheesy-scribe (CHEESE-86).
 - **2026-11-28** — Dependabot pointed at release branches (TKFW-114).
   `templates/dependabot.yml` sets `target-branch` on every entry; the
   branching doc gained a "Dependabot" section: the retarget is a PR

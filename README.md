@@ -96,6 +96,45 @@ Tagless RC → stable model: version bumps are ordinary commits made by a vendor
 
 Adopters: `lazy-sleeper-app` (source, LS-73 PR #14; validated end to end by `v0.1.0-rc.1`, run `33223651283` — Windows installer + zip + signed APK, ~9 min for the full run), `anvil` (Windows and Linux, `build-android: false`, `build-linux: true`; ANVL-167/168), `cheesy-scribe` (Android only, `build-windows: false`; first adopter of `release-play-store.yml`, CHEESE-42; first stable release `v0.1.0`, run `38333242641` — signed APK + AAB and the Play internal upload, ~9 min).
 
+### Release announcements (Discord)
+
+`announce-release.yml` + `scripts/announce-release.js` post each published GitHub release, stable or RC, to the product's own Discord channel as an embed: the title `<product> <tag>` links to the release (RCs get ` (pre-release)` and an amber colour, stable is green), the description is the release notes (the `## What's Changed` line dropped, headings made bold, cut at a whole line to Discord's 4096-character limit with a link to the full notes), and the footer names the repo. Mentions are disabled, so commit text never pings anyone. A 429 waits Discord's `retry_after` and a 5xx waits briefly, each retried once; any other failure fails the job with the status and Discord's error, never the webhook URL. Inputs: `tag` (required), `repository` (defaults to the caller), `product-name` (defaults to the repo name), `announce-prereleases` (default `true`; `false` skips RCs with a notice), `dry-run` (prints the payload, posts nothing, needs no secret).
+
+It runs as a job chained after the release job, because a release published with `GITHUB_TOKEN` starts no `on: release` workflow. A failed announcement turns the release run red but leaves the release published: re-run just the `announce` job, or dispatch the workflow by hand.
+
+**Onboarding a product** (one channel and one webhook per product):
+
+1. **Channel and webhook.** In the TK ForgeWorks Discord server, create the product's channel. Server Settings → Integrations → Webhooks → New Webhook (needs the Manage Webhooks permission): pick the channel, set the name and avatar the posts should show (the payload doesn't override them), then Copy Webhook URL.
+2. **1Password.** Save the URL as a concealed field (e.g. field `url`) on an item named for the product and channel. Anyone with the URL can post to the channel, so it lives only in 1Password and the repo secret.
+3. **Repo secret.** Set it without the URL touching the screen or shell history (`gh secret set` reads stdin; replacing a secret is the same command, no delete first):
+
+   ```bash
+   op read "op://<Vault>/<item>/url" | gh secret set DISCORD_RELEASE_WEBHOOK_URL -R tkforgeworks/<repo>
+   gh secret list -R tkforgeworks/<repo>   # names and update times only
+   ```
+
+   Use the vault's name exactly as `op vault list` prints it. The trailing newline `op read` adds is trimmed by the script.
+4. **Release workflow.** Add an `announce` job after the job that publishes, modelled on `play-store` (the caller snippet is in the workflow header). Pass the secret explicitly, not with `secrets: inherit`:
+
+   ```yaml
+   announce:
+     needs: release
+     if: needs.release.outputs.released == 'true'
+     permissions:
+       contents: read
+     uses: tkforgeworks/.github/.github/workflows/announce-release.yml@main
+     with:
+       tag: v${{ needs.release.outputs.version }}
+       product-name: Cheesy Scribe
+     secrets:
+       DISCORD_RELEASE_WEBHOOK_URL: ${{ secrets.DISCORD_RELEASE_WEBHOOK_URL }}
+   ```
+
+   Set the secret before this merges: otherwise the next release still publishes, but its announce job fails.
+5. **Check it.** In this repo, Actions → Announce Release → Run workflow with `repository: tkforgeworks/<repo>`, an existing tag and `dry-run: true` shows the payload. The same run without `dry-run` posts that release to the test channel, since a manual run here uses this repo's own `DISCORD_RELEASE_WEBHOOK_URL` (the test channel's webhook, in a private test server). The product's channel sees its first post on the next release.
+
+Adopters: none yet. `cheesy-scribe` is the pilot (CHEESE-86).
+
 ### Community health files & templates
 
 Files at this repo's root / `.github/` are **inherited by every public org repo that lacks its own**: `SECURITY.md`, `CONTRIBUTING.md`, `.github/PULL_REQUEST_TEMPLATE.md`, `.github/ISSUE_TEMPLATE/`. All are deliberately short stubs — refine as needed.
