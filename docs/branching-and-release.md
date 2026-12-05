@@ -117,13 +117,13 @@ there and ship with the next release.
   that only changes `.github/dependabot.yml` (the retarget PR) is excluded
   by default.
 
-| Repo | Dependabot state (2026-11-28) |
+| Repo | Dependabot state (2026-12-04) |
 |---|---|
-| cheesy-scribe | `dependabot.yml` (github-actions, pub) without `target-branch`; open PR #81 against `main`. Retarget to `v0.4.0/main`: TKFW-114 |
+| cheesy-scribe | `dependabot.yml` (github-actions, pub) without `target-branch`; open PR #81 against `main`. Retarget to `v0.4.0/main`: CHEESE-89 |
 | anvil | No `dependabot.yml` yet: ANVL-294 |
-| lazy-sleeper-app | No `dependabot.yml` yet: follow-up ticket needed |
-| forge-core | `dependabot.yml` (github-actions, pub) without `target-branch`: follow-up ticket needed |
-| forge-ui | `dependabot.yml` (github-actions, pub) without `target-branch`: follow-up ticket needed |
+| lazy-sleeper-app | No `dependabot.yml` yet: LS-83 |
+| forge-core | `dependabot.yml` (github-actions, pub) without `target-branch`: FC-16 |
+| forge-ui | `dependabot.yml` (github-actions, pub) without `target-branch`; no active release branch (`v0.2.2` shipped), so it waits for the next cut: FU-13 |
 | claude-observability-gui | No `dependabot.yml`, and not on the release-branch flow yet (no `v*/main`) |
 
 ## Why release branches are only lightly protected
