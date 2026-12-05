@@ -1,0 +1,143 @@
+# TK ForgeWorks standard: announce a published GitHub release, with its
+# release notes, in the product's Discord channel (TKFW-101). Call it from a
+# release workflow as a job chained after the one that publishes:
+#
+#   jobs:
+#     release:
+#       uses: tkforgeworks/.github/.github/workflows/release-flutter.yml@main
+#       ...
+#
+#     announce:
+#       needs: release
+#       if: needs.release.outputs.released == 'true'
+#       permissions:
+#         contents: read
+#       uses: tkforgeworks/.github/.github/workflows/announce-release.yml@main
+#       with:
+#         tag: v${{ needs.release.outputs.version }}
+#         product-name: Cheesy Scribe        # optional; defaults to the repo name
+#         # announce-prereleases: false      # optional; RCs are announced by default
+#       secrets:
+#         DISCORD_RELEASE_WEBHOOK_URL: ${{ secrets.DISCORD_RELEASE_WEBHOOK_URL }}
+#
+# Why a chained job and not `on: release`: releases are published with the
+# workflow's GITHUB_TOKEN, and events created by that token start no other
+# workflow, so an `on: release` workflow would never run.
+#
+# Secret: DISCORD_RELEASE_WEBHOOK_URL, the webhook of the product's channel,
+# set per repo (one channel per product, no org-level secret). It is a secret,
+# not a variable: anyone with the URL can post to the channel, and variables
+# are not masked in these public repos' logs. Pass it explicitly as above, not
+# with `secrets: inherit`. Setup runbook: README.md, "Release announcements".
+#
+# A failed announcement turns the release run red but never un-publishes the
+# release: re-run just the announce job, or dispatch this workflow manually
+# (Actions -> Announce Release, with `repository` set to the product's repo;
+# it then posts with this repo's secret, the test channel).
+#
+# dry-run: true prints the payload and posts nothing, and needs no secret.
+name: Announce Release
+
+on:
+  workflow_call:
+    inputs:
+      tag:
+        description: 'Release tag to announce, e.g. v0.4.0-rc.1'
+        required: true
+        type: string
+      repository:
+        description: 'owner/repo the release belongs to; defaults to the calling repo'
+        required: false
+        type: string
+        default: ''
+      product-name:
+        description: 'Product name for the title; defaults to the repo name'
+        required: false
+        type: string
+        default: ''
+      announce-prereleases:
+        description: 'Announce pre-releases (RCs); false skips them with a notice'
+        required: false
+        type: boolean
+        default: true
+      dry-run:
+        description: 'Print the payload and post nothing'
+        required: false
+        type: boolean
+        default: false
+    secrets:
+      DISCORD_RELEASE_WEBHOOK_URL:
+        description: "The product channel's Discord webhook URL"
+        # Not required here so a dry run works without it; a real post
+        # without it fails with a readable error.
+        required: false
+  # Manual run: a dry run, a re-announce, or a test post to this repo's
+  # (test) channel for any repo's release.
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release tag to announce, e.g. v0.4.0-rc.1'
+        required: true
+        type: string
+      repository:
+        description: 'owner/repo the release belongs to, e.g. tkforgeworks/cheesy-scribe'
+        required: false
+        type: string
+        default: ''
+      product-name:
+        description: 'Product name for the title; defaults to the repo name'
+        required: false
+        type: string
+        default: ''
+      announce-prereleases:
+        description: 'Announce pre-releases (RCs)'
+        required: false
+        type: boolean
+        default: true
+      dry-run:
+        description: 'Print the payload and post nothing'
+        required: false
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  announce:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      # The canonical script, from this standards repo: main for callers, and
+      # the dispatched commit when run in this repo, so a branch can be tested.
+      - uses: actions/checkout@v7
+        with:
+          repository: tkforgeworks/.github
+          ref: ${{ github.repository == 'tkforgeworks/.github' && github.sha || '' }}
+          path: .tkforgeworks-standards
+          persist-credentials: false
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+
+      - name: Read the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPOSITORY: ${{ inputs.repository || github.repository }}
+          TAG: ${{ inputs.tag }}
+        run: |
+          gh release view "$TAG" -R "$REPOSITORY" \
+            --json name,tagName,body,url,isPrerelease,publishedAt > "$RUNNER_TEMP/release.json"
+
+      - name: Announce
+        env:
+          RELEASE_FILE: ${{ runner.temp }}/release.json
+          REPOSITORY: ${{ inputs.repository || github.repository }}
+          PRODUCT_NAME: ${{ inputs.product-name }}
+          ANNOUNCE_PRERELEASES: ${{ inputs.announce-prereleases }}
+          DRY_RUN: ${{ inputs.dry-run }}
+          DISCORD_RELEASE_WEBHOOK_URL: ${{ secrets.DISCORD_RELEASE_WEBHOOK_URL }}
+        run: node .tkforgeworks-standards/scripts/announce-release.js
