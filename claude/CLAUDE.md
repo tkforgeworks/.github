@@ -22,7 +22,8 @@ sync when shared items are added, changed, or adopted elsewhere.
   `release-branches.json`); `scripts/check-ruleset.sh` checks repos against it
 - `.github/workflows/ci.yml` — this repo's own CI (not reusable): one job,
   `ci`, running actionlint, shellcheck (`--severity=warning`), `node --check`,
-  the `node:test` suites (release-notes generator, release announcer),
+  the `node:test` suites (release-notes generator, release announcer,
+  Play promoter),
   `scripts/check-links.js` (relative links + `#heading` anchors in every
   tracked `.md`) and `jq empty` on `docs/rulesets/*.json`. Ruleset 28302645
   on `main` requires `ci`, no bypass, so changes here go through a PR like
@@ -223,6 +224,32 @@ itself (28302645, `ci`; no release-branch ruleset).
   (`uses: tkforgeworks/.github/...@main`, delete local copy) is a PR on its
   side, followed by an RC to prove the org-hosted copy.
 
+### Google Play — `release-play-store.yml` + `promote-play-track.yml` + `scripts/promote-play-track.js`
+
+- `release-play-store.yml` (CHEESE-42) uploads a published release's `.aab`
+  to a **testing** track only: since TKFW-118 (2026-12-07) its first step
+  fails the run unless `track` is `internal`, `alpha` or `beta`, before any
+  download or auth.
+- Consumer convention (TKFW-118, Tim's decision on CHEESE-52): release
+  candidates go to `internal`; stable releases go to the repo variable
+  `PLAY_STABLE_TRACK` (internal / alpha / beta; unset = internal):
+  `${{ contains(needs.release.outputs.version, '-') && 'internal' ||
+  vars.PLAY_STABLE_TRACK || 'internal' }}`. A repo can step to open testing
+  or back to internal-only by changing the variable, no workflow edit.
+- `promote-play-track.yml` + `scripts/promote-play-track.js` move a build
+  already on Play between tracks through the Android Publisher edits API
+  (same versionCodes, release notes copied; nothing uploaded). Dry run by
+  default (validate, then delete the edit); inputs are checked before auth
+  (`VALIDATE_ONLY`); production needs an explicit `user-fraction` (`1`
+  typed for 100 %) and `confirm` = the package name; a from-track holding
+  both a completed and an inProgress release is refused as ambiguous unless
+  `version-code` picks one. With managed publishing on, a commit stages the
+  change for review in the Console. Tests run against a local HTTP stand-in
+  for Play. Keyless auth (`token_format: access_token`, androidpublisher
+  scope).
+- **Adopters:** cheesy-scribe (upload CHEESE-42; track variable and
+  `promote.yml` dispatch caller CHEESE-52).
+
 ### Release announcements — `announce-release.yml` + `scripts/announce-release.js`
 
 - TKFW-101 (2026-12-05). Posts a published release (stable or RC) to the
@@ -351,6 +378,15 @@ itself (28302645, `ci`; no release-branch ruleset).
 
 Newest first. One entry per notable change — what changed and why, not a
 line-by-line diff (git history already has that).
+
+- **2026-12-07** — Play track per repo and promotion (TKFW-118, the org half
+  of cheesy-scribe CHEESE-52). Tim chose a repo variable for the stable
+  track (`PLAY_STABLE_TRACK`) over a fixed alpha, so apps can move between
+  internal-only, closed and open testing without workflow edits;
+  `release-play-store.yml` now refuses production (upload goes to testing
+  tracks only) and the new `promote-play-track.yml` is the only way to
+  production, with a staged fraction, typed confirmation and dry run by
+  default.
 
 - **2026-12-05** — Release announcer (TKFW-101). New reusable
   `announce-release.yml` + `scripts/announce-release.js` post each published

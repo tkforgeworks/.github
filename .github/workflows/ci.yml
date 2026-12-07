@@ -58,8 +58,8 @@ jobs:
       - name: Check Node script syntax
         run: git ls-files -z 'scripts/*.js' | xargs -0 -n1 node --check
 
-      - name: Test the release-notes generator and the release announcer
-        run: node --test scripts/generate-release-notes.test.js scripts/announce-release.test.js
+      - name: Test the release-notes generator, the release announcer and the Play promoter
+        run: node --test scripts/generate-release-notes.test.js scripts/announce-release.test.js scripts/promote-play-track.test.js
 
       - name: Check relative Markdown links
         run: node scripts/check-links.js
