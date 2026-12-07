@@ -1,0 +1,164 @@
+# TK ForgeWorks standard: move a build that is already on one Google Play
+# track to another (TKFW-118), with the same versionCodes and release notes.
+# Nothing is built or uploaded: release-play-store.yml puts builds on Play
+# (internal, alpha or beta only), and this workflow is the only way the org
+# pipeline reaches production.
+#
+# Rules, checked before the workflow authenticates:
+# - from-track and to-track are internal, alpha, beta or production, and
+#   differ.
+# - version-code is optional: without it the from-track's one live release
+#   (the single `completed` or `inProgress` one) is promoted; none, or more
+#   than one, fails with the list so you can pick.
+# - user-fraction (0 < f <= 1) below 1 is a staged rollout (release-status
+#   inProgress); 1 is a full rollout (completed).
+# - to-track production needs user-fraction (no silent full rollout: type 1
+#   to go to 100 %) and confirm set to the package name. Below production,
+#   confirm is ignored.
+# - dry-run (default true) has Play validate the edit, then deletes it and
+#   prints what would change. Run it first.
+#
+# API flow (Android Publisher v3 edits): insert an edit, read the from-track,
+# write the to-track with that one release, then validate and delete
+# (dry run) or commit. A failure after the edit exists deletes it and fails
+# with Play's message. With managed publishing on in the Play Console, a
+# commit stages the change for review there instead of sending it live; it
+# goes live when you publish it in the Console.
+#
+# Auth is keyless Workload Identity Federation, as for release-play-store.yml
+# (same repo variables, same Google Cloud prerequisites; see its header), with
+# an access token scoped to androidpublisher. The service account needs
+# release rights on every track it promotes to, production included.
+#
+# Consume from a manually dispatched workflow in the app's repo:
+#
+#   on:
+#     workflow_dispatch:
+#       inputs:
+#         from-track: { type: choice, options: [internal, alpha, beta], default: internal }
+#         to-track: { type: choice, options: [alpha, beta, production], default: alpha }
+#         version-code: { type: string, required: false }
+#         user-fraction: { type: string, required: false }
+#         confirm: { type: string, required: false }
+#         dry-run: { type: boolean, default: true }
+#   permissions:
+#     contents: read
+#     id-token: write
+#   jobs:
+#     promote:
+#       uses: tkforgeworks/.github/.github/workflows/promote-play-track.yml@main
+#       with:
+#         package-name: com.tkforgeworks.example
+#         from-track: ${{ inputs.from-track }}
+#         to-track: ${{ inputs.to-track }}
+#         version-code: ${{ inputs.version-code }}
+#         user-fraction: ${{ inputs.user-fraction }}
+#         confirm: ${{ inputs.confirm }}
+#         dry-run: ${{ inputs.dry-run }}
+#         workload-identity-provider: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+#         service-account: ${{ vars.PLAY_SERVICE_ACCOUNT }}
+name: Promote Play Track
+
+on:
+  workflow_call:
+    inputs:
+      package-name:
+        description: 'Android application id'
+        required: true
+        type: string
+      from-track:
+        description: 'Track the build is on: internal, alpha, beta or production'
+        required: true
+        type: string
+      to-track:
+        description: 'Track to promote it to: internal, alpha, beta or production'
+        required: true
+        type: string
+      version-code:
+        description: "versionCode to promote; empty = the from-track's one live release"
+        required: false
+        type: string
+        default: ''
+      user-fraction:
+        description: >-
+          Share of users, 0 < f <= 1. Below 1 is a staged rollout. Required
+          for production (type 1 for a full rollout).
+        required: false
+        type: string
+        default: ''
+      release-status:
+        description: >-
+          completed, inProgress or draft. Empty: completed, or inProgress
+          when user-fraction is below 1.
+        required: false
+        type: string
+        default: ''
+      confirm:
+        description: 'For to-track production: the package name, typed out. Ignored otherwise.'
+        required: false
+        type: string
+        default: ''
+      dry-run:
+        description: 'Validate the edit and discard it, changing nothing'
+        required: false
+        type: boolean
+        default: true
+      workload-identity-provider:
+        description: 'projects/NUMBER/locations/global/workloadIdentityPools/POOL/providers/PROVIDER'
+        required: true
+        type: string
+      service-account:
+        description: 'Email of the service account invited in the Play Console'
+        required: true
+        type: string
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  promote:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      PACKAGE_NAME: ${{ inputs.package-name }}
+      FROM_TRACK: ${{ inputs.from-track }}
+      TO_TRACK: ${{ inputs.to-track }}
+      VERSION_CODE: ${{ inputs.version-code }}
+      USER_FRACTION: ${{ inputs.user-fraction }}
+      RELEASE_STATUS: ${{ inputs.release-status }}
+      CONFIRM: ${{ inputs.confirm }}
+      DRY_RUN: ${{ inputs.dry-run }}
+    steps:
+      # The canonical script, from this standards repo: main for callers, and
+      # the dispatched commit when run in this repo, so a branch can be tested.
+      - uses: actions/checkout@v7
+        with:
+          repository: tkforgeworks/.github
+          ref: ${{ github.repository == 'tkforgeworks/.github' && github.sha || '' }}
+          path: .tkforgeworks-standards
+          persist-credentials: false
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+
+      # Every rule that does not need Play, before any token exists.
+      - name: Check inputs
+        env:
+          VALIDATE_ONLY: 'true'
+        run: node .tkforgeworks-standards/scripts/promote-play-track.js
+
+      - id: auth
+        uses: google-github-actions/auth@v3
+        with:
+          workload_identity_provider: ${{ inputs.workload-identity-provider }}
+          service_account: ${{ inputs.service-account }}
+          token_format: access_token
+          access_token_scopes: https://www.googleapis.com/auth/androidpublisher
+          create_credentials_file: false
+
+      - name: Promote
+        env:
+          PLAY_ACCESS_TOKEN: ${{ steps.auth.outputs.access_token }}
+        run: node .tkforgeworks-standards/scripts/promote-play-track.js

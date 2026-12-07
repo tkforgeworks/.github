@@ -9,6 +9,15 @@
 # from the GitHub release, so it works for any toolchain that attaches an
 # .aab to its release. Debug-signed (-debugsigned) bundles are never uploaded.
 #
+# Tracks (TKFW-118): this workflow uploads only to internal, alpha or beta;
+# any other track, production included, fails the run before anything is
+# downloaded or authenticated. Production is reached only by promoting a
+# build that is already on Play, with promote-play-track.yml (staged rollout,
+# typed confirmation, dry run). Callers send release candidates to internal
+# and stable releases to the track named by the repo variable
+# PLAY_STABLE_TRACK (internal, alpha or beta; unset means internal), so the
+# track moves with the app's lifecycle without editing the workflow.
+#
 # Auth is keyless Workload Identity Federation: GitHub's OIDC token is
 # exchanged for a short-lived token of a Google Cloud service account that is
 # invited in the Play Console with release rights on the app. No JSON key is
@@ -38,7 +47,8 @@
 #       with:
 #         tag: v${{ needs.release.outputs.version }}
 #         package-name: com.tkforgeworks.example
-#         track: internal
+#         # RCs to internal; stable to vars.PLAY_STABLE_TRACK, unset = internal
+#         track: ${{ contains(needs.release.outputs.version, '-') && 'internal' || vars.PLAY_STABLE_TRACK || 'internal' }}
 #         workload-identity-provider: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER }}
 #         service-account: ${{ vars.PLAY_SERVICE_ACCOUNT }}
 
@@ -56,7 +66,9 @@ on:
         required: true
         type: string
       track:
-        description: 'Play Console track: internal, alpha, beta or production'
+        description: >-
+          Play Console track: internal, alpha or beta. Anything else fails the
+          run; production goes through promote-play-track.yml.
         required: false
         type: string
         default: 'internal'
@@ -85,6 +97,20 @@ jobs:
   upload:
     runs-on: ubuntu-latest
     steps:
+      # First, before downloading or authenticating: production (or a typo
+      # in PLAY_STABLE_TRACK) never gets an upload.
+      - name: Check the track
+        env:
+          TRACK: ${{ inputs.track }}
+        run: |
+          case "$TRACK" in
+            internal|alpha|beta)
+              echo "Uploading to the $TRACK track." ;;
+            *)
+              echo "::error::Track '$TRACK' is not allowed: release-play-store.yml uploads only to internal, alpha or beta (check PLAY_STABLE_TRACK). Production is reached by promoting a build with promote-play-track.yml."
+              exit 1 ;;
+          esac
+
       - name: Fetch bundle and release notes
         id: prep
         env:
