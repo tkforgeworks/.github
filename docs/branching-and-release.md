@@ -124,7 +124,7 @@ there and ship with the next release.
 | lazy-sleeper-app | No `dependabot.yml` yet: LS-83 |
 | forge-core | `dependabot.yml` (github-actions, pub) without `target-branch`: FC-16 |
 | forge-ui | `dependabot.yml` (github-actions, pub) without `target-branch`; no active release branch (`v0.2.2` shipped), so it waits for the next cut: FU-13 |
-| claude-observability-gui | No `dependabot.yml`. On the release-branch flow (`v2.0.1/main`); no follow-up ticket yet |
+| claude-observability-gui | `dependabot.yml` (github-actions, npm) targets `v2.0.2/main` (CGUI-153, 2026-12-25). Ignores major updates of `electron` and `react-router-dom`, held by `docs/cog-flutter-plan.md` |
 
 ## Why release branches are only lightly protected
 
@@ -169,5 +169,5 @@ add the required check without changing the scripts.
 | lazy-sleeper-app | `v0.1.0/main` | First repo on the full flow (LS-39, 2026-08-28). `v0.1.0-rc.1` cut from it. |
 | cheesy-scribe | `v0.4.0/main` | Android only. First stable release through the full flow: `v0.1.0` (CHEESE-40, 2026-10-12) after seven RCs from `v0.1.0/main`. `v0.1.0/main` was deleted the same day by disabling and re-enabling the release-branch ruleset. |
 | anvil | `v0.2.0/main` | Flutter rewrite. `v0.2.0-rc.1` and `v0.2.0-rc.2` cut from it (2026-11-04). `ci.yml` has the `'v*/main'` PR trigger and the `release-branches` ruleset (22348077) is in place (checked 2026-11-28). |
-| claude-observability-gui | `v2.0.1/main` | `v2.0.0` shipped through the flow: `v2.0.0/main` merged into `main` by PR #37 (2026-11-28). `v2.0.1/main` cut 2026-12-04. `ci.yml` and `release.yml` trigger on `'v*/main'`. Still needs the release-branch ruleset: CGUI-152. |
+| claude-observability-gui | `v2.0.2/main` | `v2.0.0` shipped through the flow: `v2.0.0/main` merged into `main` by PR #37 (2026-11-28). `v2.0.1` followed by PR #41 (2026-12-23). `v2.0.2-rc.1` cut from `v2.0.2/main` (2026-12-25). `ci.yml` and `release.yml` trigger on `'v*/main'`, and the `release-branches` ruleset (30540576) is in place (CGUI-152). |
 | lazy-sleeper, TKForgeWorks_website | — | No release pipeline; adopt the branch shape only. |
