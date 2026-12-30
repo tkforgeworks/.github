@@ -276,6 +276,25 @@ itself (28302645, `ci`; no release-branch ruleset).
 - Onboarding runbook: README, "Release announcements (Discord)". Pilot:
   cheesy-scribe (CHEESE-86). hearth's README links here (its tools table).
 
+### Worker deploys — `deploy-worker.yml`
+
+- TKFW-99 (2026-12-30). Deploys one Cloudflare Worker:
+  `wrangler deploy --env <environment>` in `tool-path`, after `npm ci` at the
+  repo root (so npm workspaces work; `npx --no-install wrangler`). Inputs
+  `tool-path`, `environment` (required), `runs-on`, `node-version-file`,
+  `dry-run` (no token needed).
+- The job declares `environment: <environment>`, so the GitHub environment's
+  secret `CLOUDFLARE_API_TOKEN` and variable `CLOUDFLARE_ACCOUNT_ID` are used
+  (environment secrets win over caller-passed ones) and its protection rules
+  gate the deploy. The secret is also declared `required: false` on
+  `workflow_call` so callers can use `secrets: inherit`.
+- Concurrency per repo + tool + environment, `cancel-in-progress: false`.
+- Worker secrets (Discord bot tokens) never go through it; they are set with
+  `op read ... | wrangler secret put`.
+- Onboarding runbook: README, "Worker deploys (Cloudflare)". Adopter: hearth
+  (`deploy.yml`: changed tools to dev on merge to main, production by manual
+  dispatch until per-tool releases, TKFW-100).
+
 ### Community health files & `templates/`
 
 - Inherited org-wide by public repos without their own: `SECURITY.md`,
@@ -378,6 +397,13 @@ itself (28302645, `ci`; no release-branch ruleset).
 
 Newest first. One entry per notable change — what changed and why, not a
 line-by-line diff (git history already has that).
+
+- **2026-12-30** — Worker deploys (TKFW-99). New reusable
+  `deploy-worker.yml` deploys one Cloudflare Worker through a GitHub
+  environment of the same name, so production deploys wait for the
+  environment's required reviewer; README gained the onboarding runbook. Its
+  own workflow rather than more inputs on `ci-typescript.yml`, per the org
+  rule for new pipeline capabilities. First adopter hearth's `discord-mcp`.
 
 - **2026-12-07** — Play track per repo and promotion (TKFW-118, the org half
   of cheesy-scribe CHEESE-52). Tim chose a repo variable for the stable
