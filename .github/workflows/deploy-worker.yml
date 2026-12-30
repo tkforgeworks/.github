@@ -1,0 +1,124 @@
+# TK ForgeWorks standard: deploy one Cloudflare Worker with wrangler.
+# First adopter: tkforgeworks/hearth (TKFW-99). Consume from a deploy workflow:
+#
+#   jobs:
+#     deploy:
+#       uses: tkforgeworks/.github/.github/workflows/deploy-worker.yml@main
+#       with:
+#         tool-path: tools/discord-mcp   # folder holding wrangler.jsonc
+#         environment: dev               # GitHub environment = wrangler --env
+#       secrets: inherit
+#
+# Caller contract:
+# - `wrangler` is a devDependency of the repo (installed by `npm ci` at the
+#   repo root, so npm workspaces work).
+# - The Worker's wrangler config has an `env` block named like the GitHub
+#   environment.
+# - The GitHub environment holds the secret CLOUDFLARE_API_TOKEN and the
+#   variable CLOUDFLARE_ACCOUNT_ID. Environment secrets take precedence over
+#   ones passed by the caller, so protection rules on the environment
+#   (required reviewers for production) gate the deploy.
+# - Worker secrets (bot tokens and the like) are set outside CI with
+#   `wrangler secret put`; this workflow never handles them.
+
+name: Deploy Worker
+
+on:
+  workflow_call:
+    inputs:
+      tool-path:
+        description: 'Folder holding the Worker''s wrangler config, relative to the repo root'
+        required: true
+        type: string
+      environment:
+        description: 'GitHub environment to deploy through; also the wrangler --env name'
+        required: true
+        type: string
+      runs-on:
+        description: 'Runner label'
+        required: false
+        type: string
+        default: 'ubuntu-latest'
+      node-version-file:
+        description: 'File holding the Node.js version'
+        required: false
+        type: string
+        default: '.nvmrc'
+      dry-run:
+        description: 'Bundle and validate only (wrangler deploy --dry-run); needs no Cloudflare token'
+        required: false
+        type: boolean
+        default: false
+    secrets:
+      CLOUDFLARE_API_TOKEN:
+        description: 'Cloudflare API token; normally an environment secret, not passed by the caller'
+        required: false
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    runs-on: ${{ inputs.runs-on }}
+    environment:
+      name: ${{ inputs.environment }}
+    # One deploy per Worker and environment at a time; never cancel one
+    # half-way, queue the next instead.
+    concurrency:
+      group: deploy-worker-${{ github.repository }}-${{ inputs.tool-path }}-${{ inputs.environment }}
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: ${{ inputs.node-version-file }}
+          cache: npm
+
+      - run: npm ci
+
+      - name: Check inputs and credentials
+        env:
+          TOOL_PATH: ${{ inputs.tool-path }}
+          TARGET_ENV: ${{ inputs.environment }}
+          DRY_RUN: ${{ inputs.dry-run }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          set -euo pipefail
+          config=""
+          for f in wrangler.jsonc wrangler.json wrangler.toml; do
+            if [ -f "$TOOL_PATH/$f" ]; then config="$f"; fi
+          done
+          if [ -z "$config" ]; then
+            echo "::error::No wrangler config (wrangler.jsonc, .json or .toml) in '$TOOL_PATH'."
+            exit 1
+          fi
+          if [ "$DRY_RUN" != true ]; then
+            if [ -z "$CLOUDFLARE_API_TOKEN" ]; then
+              echo "::error::CLOUDFLARE_API_TOKEN is not set as a secret on the '$TARGET_ENV' environment."
+              exit 1
+            fi
+            if [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then
+              echo "::error::CLOUDFLARE_ACCOUNT_ID is not set as a variable on the '$TARGET_ENV' environment."
+              exit 1
+            fi
+          fi
+          echo "Deploying $TOOL_PATH ($config) to $TARGET_ENV$([ "$DRY_RUN" = true ] && echo " (dry run)" || true)"
+
+      - name: Deploy
+        working-directory: ${{ inputs.tool-path }}
+        env:
+          WRANGLER_ENV: ${{ inputs.environment }}
+          DRY_RUN: ${{ inputs.dry-run }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          WRANGLER_SEND_METRICS: 'false'
+          WRANGLER_HIDE_BANNER: 'true'
+        run: |
+          set -euo pipefail
+          if [ "$DRY_RUN" = true ]; then
+            npx --no-install wrangler deploy --env "$WRANGLER_ENV" --dry-run --outdir "$RUNNER_TEMP/wrangler-dry-run"
+          else
+            npx --no-install wrangler deploy --env "$WRANGLER_ENV"
+          fi

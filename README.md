@@ -145,6 +145,36 @@ It runs as a job chained after the release job, because a release published with
 
 Adopters: none yet. `cheesy-scribe` is the pilot (CHEESE-86).
 
+### Worker deploys (Cloudflare)
+
+`deploy-worker.yml` deploys one Cloudflare Worker with `wrangler deploy --env <environment>`. The job runs in the GitHub environment of the same name, so that environment's secrets and protection rules apply: give `production` a required reviewer and every production deploy waits for approval. Inputs: `tool-path` (required, the folder holding `wrangler.jsonc`, `.json` or `.toml`), `environment` (required, both the GitHub environment and the wrangler `env` name), `runs-on`, `node-version-file` (default `.nvmrc`), `dry-run` (bundles and validates only, needs no token). Deploys of the same Worker and environment queue rather than cancel each other.
+
+**Onboarding a repo:**
+
+1. **wrangler.** Add `wrangler` as a devDependency (at the root in an npm workspace; the workflow runs `npm ci` at the root and `npx --no-install wrangler` in `tool-path`). Give the Worker's config an `env` block per environment, e.g. `dev` and `production`.
+2. **Cloudflare token.** Create a custom API token scoped to the account (Workers Scripts: Edit, Workers KV Storage: Edit, Account Settings: Read) and to the zones it serves (Workers Routes: Edit, Zone: Read), and save it in 1Password.
+3. **GitHub environments.** Create one per environment. On each, set the secret `CLOUDFLARE_API_TOKEN` and the variable `CLOUDFLARE_ACCOUNT_ID`, without the token touching the screen:
+
+   ```bash
+   op read "op://<Vault>/<item>/credential" | gh secret set CLOUDFLARE_API_TOKEN --env dev -R tkforgeworks/<repo>
+   gh variable set CLOUDFLARE_ACCOUNT_ID --env dev --body <account-id> -R tkforgeworks/<repo>
+   ```
+
+4. **Caller.** Call the workflow from a deploy workflow with `secrets: inherit`. Environment secrets take precedence over anything passed, so the token never needs to be a repo secret:
+
+   ```yaml
+   deploy:
+     uses: tkforgeworks/.github/.github/workflows/deploy-worker.yml@main
+     with:
+       tool-path: tools/discord-mcp
+       environment: dev
+     secrets: inherit
+   ```
+
+5. **Worker secrets** (bot tokens and the like) are set by hand with `op read ... | npx wrangler secret put <NAME> --env <environment>`. This workflow never handles them.
+
+Adopters: `hearth` (TKFW-99), whose `deploy.yml` deploys changed tools to `dev` on a merge to `main` and production by manual dispatch.
+
 ### Community health files & templates
 
 Files at this repo's root / `.github/` are **inherited by every public org repo that lacks its own**: `SECURITY.md`, `CONTRIBUTING.md`, `.github/PULL_REQUEST_TEMPLATE.md`, `.github/ISSUE_TEMPLATE/`. All are deliberately short stubs — refine as needed.
